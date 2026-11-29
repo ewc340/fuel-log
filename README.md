@@ -12,6 +12,20 @@ npm run build      # static site in dist/ — host anywhere (Netlify, Vercel, Cl
 npm run build:preview  # single self-contained HTML file in dist-artifact/ (no service worker), for a shareable preview
 ```
 
+## Deployment
+
+Pushing to `main` deploys to **GitHub Pages** via GitHub Actions (`.github/workflows/deploy.yml`):
+install → unit tests → build → publish `dist/` to `https://<user>.github.io/<repo>/`.
+Pull requests and other branches run tests and a build only (`ci.yml`), so a broken change never reaches the live site.
+
+One-time setup: repo **Settings → Pages → Build and deployment → Source: GitHub Actions**.
+GitHub Pages on a *private* repo needs a paid plan (Pro/Team); on a free account make the repo public.
+The repo holds only code — fill-up data lives in each browser's IndexedDB, never in the repo.
+
+The app is fully static (hash routing, no server), so any static host works too.
+To use one with private repos on a free plan, swap the deploy job for Cloudflare Pages or Netlify (both have
+official GitHub Actions and need one API token stored as a repository secret).
+
 ## What it does today (v0.1)
 
 | Screen | What's there |

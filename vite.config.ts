@@ -5,6 +5,8 @@ import { viteSingleFile } from 'vite-plugin-singlefile';
 
 // `vite build --mode artifact` produces one self-contained HTML file for a hosted preview link.
 export default defineConfig(({ mode }) => ({
+  // Set by CI for GitHub Pages (e.g. /fuel-log/); '/' for local dev and other hosts.
+  base: mode === 'artifact' ? './' : process.env.BASE_PATH ?? '/',
   plugins:
     mode === 'artifact'
       ? [react(), viteSingleFile()]
@@ -20,7 +22,8 @@ export default defineConfig(({ mode }) => ({
               theme_color: '#1757ac',
               background_color: '#f7f7f5',
               display: 'standalone',
-              start_url: '/',
+              start_url: '.',
+              scope: '.',
               icons: [{ src: 'icon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any maskable' }],
             },
           }),
