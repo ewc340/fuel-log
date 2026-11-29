@@ -2,6 +2,8 @@
    prefers-color-scheme: light. The cluster and the pump readout are instruments and stay dark in both. */
 :root {
   color-scheme: dark;
+  /* Phone top bar height (content row + padding), so sticky elements can sit right under it. */
+  --top-h: calc(52px + env(safe-area-inset-top, 0px));
   --ground: #07090c;
   --panel: #11161d;
   --panel-2: #171d26;
@@ -96,7 +98,7 @@ main:focus { outline: none; }
 }
 main { display: flex; flex-direction: column; gap: 14px; }
 .top {
-  position: sticky; top: 0; z-index: 15;
+  position: sticky; top: 0; z-index: 15; box-sizing: border-box;
   display: flex; align-items: center; gap: 12px;
   padding-block: calc(10px + env(safe-area-inset-top, 0px)) 10px;
   margin-bottom: 6px;
@@ -108,6 +110,11 @@ main { display: flex; flex-direction: column; gap: 14px; }
 .top-right { margin-left: auto; display: flex; align-items: center; gap: 10px; }
 .tabs-top { display: none; }
 .log-btn { display: none !important; }
+@media (max-width: 759px) {
+  .top { height: var(--top-h); }
+  /* Keyboard focus and in-page jumps land below the top bar and a pinned month heading. */
+  html { scroll-padding-top: calc(var(--top-h) + 48px); }
+}
 
 .tabbar {
   position: fixed; z-index: 20; inset: auto 0 0 0;
@@ -278,7 +285,12 @@ tr:last-child td { border-bottom: 0; }
 /* ---------- History ---------- */
 .history-table { display: none; }
 @media (min-width: 760px) { .history-table { display: block; } .history-list { display: none; } }
-.month-head { display: flex; justify-content: space-between; align-items: baseline; margin: 14px 2px 8px; font-size: 1.1rem; letter-spacing: 0.04em; text-transform: uppercase; }
+.month-head {
+  display: flex; justify-content: space-between; align-items: baseline;
+  margin: 6px 0 0; padding: 10px 2px 8px; font-size: 1.1rem; letter-spacing: 0.04em; text-transform: uppercase;
+  /* Stays pinned under the top bar while that month's fill-ups scroll past. */
+  position: sticky; top: var(--top-h); z-index: 5; background: var(--ground);
+}
 .month-head .muted { font-family: var(--font-display); font-size: 1.05rem; font-weight: 600; font-variant-numeric: tabular-nums; }
 .fills { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; overflow: hidden; border: 1px solid var(--line); border-radius: 14px; background: var(--panel); }
 .fill + .fill { border-top: 1px solid var(--line); }
