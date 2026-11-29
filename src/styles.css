@@ -14,6 +14,7 @@
   --accent-hover: #124a93;
   --accent-ink: #ffffff;
   --accent-wash: #e8f0fb;
+  --fab: #1757ac;
   --hero: #12325f;
   --hero-ink: #ffffff;
   --hero-ink-2: rgb(255 255 255 / 0.72);
@@ -43,7 +44,7 @@
     color-scheme: dark;
     --bg: #0b1017; --surface: #131a24; --surface-2: #18212d; --border: #222c3a; --border-strong: #324054;
     --text: #e8edf4; --text-2: #97a5b8; --text-3: #6c7b90;
-    --accent: #6aa8ff; --accent-hover: #8dbcff; --accent-ink: #07111f; --accent-wash: #15253b;
+    --accent: #6aa8ff; --accent-hover: #8dbcff; --accent-ink: #07111f; --accent-wash: #15253b; --fab: #2a63b8;
     --hero: #142a4a; --ok: #4cc38a; --danger: #f2776d; --warn: #f0b452; --warn-wash: #2a2112;
     --pump-bg: #080c11; --pump-panel: #10161e;
     --shadow: 0 1px 2px rgb(0 0 0 / 0.3); --shadow-lift: 0 10px 30px rgb(0 0 0 / 0.5);
@@ -53,7 +54,7 @@
   color-scheme: dark;
   --bg: #0b1017; --surface: #131a24; --surface-2: #18212d; --border: #222c3a; --border-strong: #324054;
   --text: #e8edf4; --text-2: #97a5b8; --text-3: #6c7b90;
-  --accent: #6aa8ff; --accent-hover: #8dbcff; --accent-ink: #07111f; --accent-wash: #15253b;
+  --accent: #6aa8ff; --accent-hover: #8dbcff; --accent-ink: #07111f; --accent-wash: #15253b; --fab: #2a63b8;
   --hero: #142a4a; --ok: #4cc38a; --danger: #f2776d; --warn: #f0b452; --warn-wash: #2a2112;
   --pump-bg: #080c11; --pump-panel: #10161e;
   --shadow: 0 1px 2px rgb(0 0 0 / 0.3); --shadow-lift: 0 10px 30px rgb(0 0 0 / 0.5);
@@ -113,15 +114,16 @@ main { display: flex; flex-direction: column; gap: 16px; }
   color: var(--text-3); font-size: 0.7rem; font-weight: 600;
 }
 .tabbar button.on { color: var(--accent); }
-.tab-icon { display: grid; place-items: center; height: 28px; }
+.tab-icon { display: grid; place-items: center; height: 32px; }
+/* Log sits in line with the other tabs, set apart only by a filled pill. */
 .tab-log .tab-icon {
-  width: 52px; height: 52px; margin-top: -26px; border-radius: 18px;
-  background: var(--accent); color: var(--accent-ink);
-  box-shadow: 0 8px 18px color-mix(in srgb, var(--accent) 40%, transparent), 0 0 0 4px var(--bg);
-  transition: transform 0.15s ease;
+  width: 46px; border-radius: 12px;
+  background: var(--fab); color: #ffffff;
+  transition: transform 0.12s ease, background 0.15s ease;
 }
 .tab-log:active .tab-icon { transform: scale(0.94); }
-.tab-log.on { color: var(--accent); }
+.tab-log { color: var(--text-2) !important; }
+.tab-log.on { color: var(--text) !important; }
 
 @media (min-width: 760px) {
   .app { padding-block: 0 48px; }
