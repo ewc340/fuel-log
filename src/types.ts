@@ -45,3 +45,21 @@ export interface FillUpWithStats extends FillUp {
   /** Odometer is not above the previous (by date) fill-up — likely a typo. */
   odometerIssue?: boolean;
 }
+
+/** Your preferences for a station + city pair. Synced; fill-ups are never changed by these. */
+export interface Place {
+  id?: number;
+  /** Derived from the normalised station + city, so every device agrees on it. */
+  uid: string;
+  station: string;
+  city?: string;
+  /** Always offered as a quick pick. */
+  pinned?: boolean;
+  /** Never offered in quick picks or the dropdown. */
+  hidden?: boolean;
+  /** Added by hand (may have no fill-ups yet). */
+  custom?: boolean;
+  updatedAt?: number;
+  deleted?: boolean;
+  dirty?: number;
+}

@@ -25,3 +25,12 @@ describe('database upgrade v1 → v2', () => {
     expect(await db.fillups.toArray()).toMatchObject([{ deleted: true, dirty: 1 }]);
   });
 });
+
+describe('placeUid', () => {
+  it('is stable across spacing and case, and valid for the sync API', async () => {
+    const { placeUid } = await import('./db');
+    expect(placeUid('Costco', 'City of Industry')).toBe(placeUid('  costco ', 'city  of industry'));
+    expect(placeUid('Costco', 'City of Industry')).not.toBe(placeUid('Costco', 'Montebello'));
+    expect(placeUid('Arco')).toMatch(/^[A-Za-z0-9_-]{8,64}$/);
+  });
+});

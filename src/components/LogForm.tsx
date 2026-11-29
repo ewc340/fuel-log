@@ -5,6 +5,8 @@ import type { FillUp, FillUpWithStats } from '../types';
 import { fixed, int, nowLocal, usd } from '../format';
 import { Combo, type ComboOption } from './Combo';
 import { Field } from './Field';
+import { StationsSheet } from './StationsSheet';
+import { usePlaces } from '../places';
 
 interface Props { all: FillUpWithStats[]; editing?: FillUp; onDone: () => void }
 
@@ -89,28 +91,17 @@ export function LogForm({ all, editing, onDone }: Props) {
   const on = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
     setField(k, e.target.type === 'checkbox' ? (e.target as HTMLInputElement).checked : e.target.value);
 
-  // Past station + city pairs, most-used first (ties: most recent first).
-  const places = useMemo(() => {
-    const m = new Map<string, { station: string; city?: string; count: number; last: string }>();
-    for (const r of all) {
-      if (!r.station) continue;
-      const key = `${r.station.toLowerCase()}|${(r.city ?? '').toLowerCase()}`;
-      const p = m.get(key) ?? { station: r.station, city: r.city, count: 0, last: '' };
-      p.count++;
-      if (r.date > p.last) p.last = r.date;
-      m.set(key, p);
-    }
-    return [...m.values()].sort((a, b) => b.count - a.count || b.last.localeCompare(a.last));
-  }, [all]);
-  const stationOptions: ComboOption[] = places.map((p) => ({ key: `${p.station}|${p.city ?? ''}`, value: p.station, sub: p.city }));
+  const { all: placeList, visible, quick } = usePlaces(all);
+  const [managing, setManaging] = useState(false);
+  const stationOptions: ComboOption[] = visible.map((p) => ({ key: p.uid, value: p.station, sub: p.city }));
   const cityOptions: ComboOption[] = useMemo(() => {
     const st = f.station.trim().toLowerCase();
     const seen = new Set<string>();
-    return [...places]
+    return [...visible]
       .sort((a, b) => Number(b.station.toLowerCase() === st) - Number(a.station.toLowerCase() === st))
       .filter((p) => p.city && !seen.has(p.city.toLowerCase()) && seen.add(p.city.toLowerCase()))
       .map((p) => ({ key: p.city!, value: p.city! }));
-  }, [places, f.station]);
+  }, [visible, f.station]);
   const pickPlace = (station: string, city?: string) => setF((p) => ({ ...p, station, city: city ?? p.city }));
 
   const before = editing ? all.filter((r) => r.odometer < editing.odometer).pop() : last;
@@ -169,14 +160,17 @@ export function LogForm({ all, editing, onDone }: Props) {
       )}
 
       <section className="block">
-        <h3 className="block-title">Station</h3>
-        {places.length > 0 && (
+        <div className="block-title-row">
+          <h3 className="block-title">Station</h3>
+          <button type="button" className="link small" onClick={() => setManaging(true)}>Edit stations</button>
+        </div>
+        {quick.length > 0 && (
           <div className="chips" role="group" aria-label="Your usual stations">
-            {places.slice(0, 4).map((p) => {
+            {quick.map((p) => {
               const sel = f.station.toLowerCase() === p.station.toLowerCase() && f.city.toLowerCase() === (p.city ?? '').toLowerCase();
               return (
-                <button type="button" key={`${p.station}|${p.city}`} className={sel ? 'chip on' : 'chip'} aria-pressed={sel} onClick={() => pickPlace(p.station, p.city)}>
-                  {p.station}{p.city && <span className="chip-sub"> · {p.city}</span>}
+                <button type="button" key={p.uid} className={sel ? 'chip on' : 'chip'} aria-pressed={sel} onClick={() => pickPlace(p.station, p.city)}>
+                  {p.pinned && <span className="chip-pin" aria-label="Pinned">•</span>}{p.station}{p.city && <span className="chip-sub"> · {p.city}</span>}
                 </button>
               );
             })}
@@ -260,6 +254,7 @@ export function LogForm({ all, editing, onDone }: Props) {
         </Field>
       </details>
 
+      {managing && <StationsSheet places={placeList} onClose={() => setManaging(false)} />}
       {error && <p className="error" role="alert">{error}</p>}
       <div className="actions">
         {editing && <ConfirmButton className="ghost danger" label="Delete" question="Delete this fill-up?" onConfirm={async () => { await deleteFillUp(editing.id!); onDone(); }} />}

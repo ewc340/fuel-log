@@ -1,10 +1,11 @@
 import Dexie, { type DexieOptions, type Table } from 'dexie';
-import type { FillUp } from './types';
+import type { FillUp, Place } from './types';
 
 interface Meta { key: string; value: unknown }
 
 class FuelDB extends Dexie {
   fillups!: Table<FillUp, number>;
+  places!: Table<Place, number>;
   meta!: Table<Meta, string>;
   constructor(opts?: DexieOptions) {
     super('fuel-log', opts);
@@ -19,6 +20,7 @@ class FuelDB extends Dexie {
           if (!f.sample) f.dirty = 1;
         }),
       );
+    this.version(3).stores({ places: '++id, &uid, dirty' });
   }
 }
 
@@ -94,3 +96,44 @@ export const removeSample = async () => {
   changed();
   return n;
 };
+
+// ---------- Station preferences ----------
+
+const norm = (v?: string) => (v ?? '').trim().toLowerCase().replace(/\s+/g, ' ');
+/** Stable id for a station + city pair: two FNV-1a hashes, hex. */
+export function placeUid(station: string, city?: string) {
+  const key = `${norm(station)}|${norm(city)}`;
+  let h1 = 0x811c9dc5, h2 = 0x01000193;
+  for (let i = 0; i < key.length; i++) {
+    const c = key.charCodeAt(i);
+    h1 = Math.imul(h1 ^ c, 0x01000193) >>> 0;
+    h2 = Math.imul(h2 ^ c, 0x811c9dc5) >>> 0;
+  }
+  return `pl_${h1.toString(16).padStart(8, '0')}${h2.toString(16).padStart(8, '0')}`;
+}
+
+export const livePlaces = () => db.places.filter((p) => !p.deleted).toArray();
+
+/** Create or update the preference record for a station + city. */
+export async function setPlace(station: string, city: string | undefined, patch: Partial<Pick<Place, 'pinned' | 'hidden' | 'custom'>>) {
+  const uid = placeUid(station, city);
+  await db.transaction('rw', db.places, async () => {
+    const cur = await db.places.where('uid').equals(uid).first();
+    await db.places.put({
+      ...(cur ?? { uid, station: station.trim(), city: city?.trim() || undefined }),
+      ...patch,
+      deleted: undefined,
+      updatedAt: Date.now(),
+      dirty: 1,
+    });
+  });
+  changed();
+}
+
+/** Forget a hand-added station (its fill-ups, if any, are untouched). */
+export async function removePlace(uid: string) {
+  const cur = await db.places.where('uid').equals(uid).first();
+  if (!cur) return;
+  await db.places.put({ ...cur, deleted: true, pinned: false, hidden: false, custom: false, updatedAt: Date.now(), dirty: 1 });
+  changed();
+}

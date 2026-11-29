@@ -364,3 +364,38 @@ details.more[open] summary { margin-bottom: 12px; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; animation: none !important; }
 }
+
+/* ---------- Stations sheet ---------- */
+.block-title-row { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.block-title-row .link { padding: 0; }
+.chip-pin { color: var(--accent); margin-right: 5px; font-weight: 800; }
+.sheet-backdrop {
+  position: fixed; inset: 0; z-index: 40; display: flex; align-items: flex-end; justify-content: center;
+  background: rgb(8 12 18 / 0.45); backdrop-filter: blur(2px); -webkit-backdrop-filter: blur(2px);
+}
+.sheet {
+  width: 100%; max-width: 560px; max-height: 88vh; overflow-y: auto; overscroll-behavior: contain;
+  background: var(--surface); border-radius: 22px 22px 0 0; box-shadow: var(--shadow-lift);
+  padding: 18px max(18px, env(safe-area-inset-right, 0px)) calc(22px + env(safe-area-inset-bottom, 0px)) max(18px, env(safe-area-inset-left, 0px));
+  display: flex; flex-direction: column; gap: 12px;
+}
+@media (min-width: 760px) { .sheet-backdrop { align-items: center; } .sheet { border-radius: 22px; max-height: 80vh; } }
+.sheet-head { display: flex; align-items: center; justify-content: space-between; }
+.sheet-head h2 { font-size: 1.25rem; }
+.add-place { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) auto; gap: 8px; }
+.add-place .input-wrap { min-height: 44px; }
+.add-place .input-wrap input { padding: 10px 0; }
+@media (max-width: 420px) { .add-place { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .add-place button { grid-column: 1 / -1; } }
+.places { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.place { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--border); }
+.place:first-child { border-top: 0; }
+.place-text { flex: 1; min-width: 0; }
+.place-name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.place-meta { font-size: 0.8rem; color: var(--text-2); }
+.place.is-hidden .place-name { color: var(--text-2); }
+.place-actions { display: flex; align-items: center; gap: 6px; flex: none; }
+.icon-btn { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 10px; border: 1px solid var(--border-strong); background: var(--surface); color: var(--text-2); cursor: pointer; }
+.icon-btn:hover { background: var(--surface-2); }
+.icon-btn.on { background: var(--accent-wash); border-color: transparent; color: var(--accent); }
+.hidden-places summary { cursor: pointer; font-weight: 600; color: var(--text-2); padding: 6px 0; }
+.places-empty { padding: 8px 0; }
