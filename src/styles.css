@@ -110,8 +110,9 @@ main { display: flex; flex-direction: column; gap: 14px; }
 .top-right { margin-left: auto; display: flex; align-items: center; gap: 10px; }
 .tabs-top { display: none; }
 .log-btn { display: none !important; }
+@media (min-width: 760px) { :root { --top-h: calc(68px + env(safe-area-inset-top, 0px)); } }
+.top { height: var(--top-h); }
 @media (max-width: 759px) {
-  .top { height: var(--top-h); }
   /* Keyboard focus and in-page jumps land below the top bar and a pinned month heading. */
   html { scroll-padding-top: calc(var(--top-h) + 48px); }
 }
@@ -284,7 +285,13 @@ tr:last-child td { border-bottom: 0; }
 
 /* ---------- History ---------- */
 .history-table { display: none; }
-@media (min-width: 760px) { .history-table { display: block; } .history-list { display: none; } }
+@media (min-width: 760px) {
+  .history-table { display: block; } .history-list { display: none; }
+  /* The table fits at these widths, so drop its own scroller and pin the column headers under the top bar. */
+  .history-table .table-wrap { overflow: visible; }
+  .history-table th { position: sticky; top: var(--top-h); z-index: 4; background: var(--panel); border-bottom: 0; box-shadow: inset 0 -1px 0 var(--line); }
+  html { scroll-padding-top: calc(var(--top-h) + 40px); }
+}
 .month-head {
   display: flex; justify-content: space-between; align-items: baseline;
   margin: 6px 0 0; padding: 10px 2px 8px; font-size: 1.1rem; letter-spacing: 0.04em; text-transform: uppercase;
