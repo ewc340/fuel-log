@@ -6,13 +6,14 @@ import type { FillUpWithStats } from '../types';
 import { byMonth, byStation, summarize, toTime } from '../metrics';
 import { fixed, int, monthLabel, shortDate, usd } from '../format';
 import { useChartTheme, type ChartTheme } from '../theme';
+import { Cluster } from './Cluster';
 
 const RANGES = [
-  { id: '3m', label: '3M', months: 3 },
-  { id: '6m', label: '6M', months: 6 },
-  { id: '1y', label: '1Y', months: 12 },
-  { id: 'ytd', label: 'YTD', months: 0 },
-  { id: 'all', label: 'All', months: -1 },
+  { id: '3m', label: '3M', long: '3 months', months: 3 },
+  { id: '6m', label: '6M', long: '6 months', months: 6 },
+  { id: '1y', label: '1Y', long: '12 months', months: 12 },
+  { id: 'ytd', label: 'YTD', long: 'this year', months: 0 },
+  { id: 'all', label: 'All', long: 'all time', months: -1 },
 ] as const;
 type RangeId = (typeof RANGES)[number]['id'];
 
@@ -54,57 +55,6 @@ function Stat({ label, value, sub }: { label: string; value: string; sub?: strin
   );
 }
 
-/** Spend this calendar month vs. last, with a six-month bar strip. Independent of the range filter. */
-function MonthHero({ all }: { all: FillUpWithStats[] }) {
-  const now = new Date();
-  const key = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
-  const thisKey = key(now);
-  const lastKey = key(new Date(now.getFullYear(), now.getMonth() - 1, 1));
-  const months = byMonth(all);
-  const get = (k: string) => months.find((m) => m.month === k);
-  const cur = get(thisKey), prev = get(lastKey);
-  const strip = Array.from({ length: 6 }, (_, i) => {
-    const k = key(new Date(now.getFullYear(), now.getMonth() - 5 + i, 1));
-    return { k, cost: get(k)?.cost ?? 0 };
-  });
-  const max = Math.max(...strip.map((m) => m.cost), 1);
-  const lastFill = all[all.length - 1];
-  const daysAgo = lastFill ? Math.floor((Date.now() - toTime(lastFill.date)) / 86_400_000) : undefined;
-  // Compare with last month up to the same day, not with last month's full total.
-  const prevStart = new Date(now.getFullYear(), now.getMonth() - 1, 1).getTime();
-  const prevCut = new Date(now.getFullYear(), now.getMonth() - 1, now.getDate(), 23, 59, 59).getTime();
-  const prevSoFar = prev
-    ? all.filter((r) => { const t = toTime(r.date); return t >= prevStart && t <= prevCut; }).reduce((a, r) => a + r.totalCost, 0)
-    : undefined;
-  const delta = cur && prevSoFar != null ? cur.cost - prevSoFar : undefined;
-  return (
-    <section className="hero-card">
-      <div className="hero-main">
-        <div className="eyebrow">{now.toLocaleDateString('en-US', { month: 'long' })} so far</div>
-        <div className="hero-value">{usd(cur?.cost ?? 0, 2)}</div>
-        <div className="hero-sub">
-          {cur ? `${cur.fillups} fill-up${cur.fillups === 1 ? '' : 's'} · ${int(cur.miles)} mi` : 'No fill-ups yet this month'}
-          {delta != null && Math.round(delta) !== 0 && <> · <span className={`nowrap ${delta > 0 ? 'up' : 'down'}`}>{delta > 0 ? '▲' : '▼'} {usd(Math.abs(delta), 0)} vs this point in {monthLabel(lastKey).split(' ')[0]}</span></>}
-        </div>
-        {lastFill && (
-          <div className="hero-last">
-            Last fill-up {daysAgo === 0 ? 'today' : daysAgo === 1 ? 'yesterday' : `${daysAgo} days ago`}
-            {lastFill.station ? ` at ${lastFill.station}` : ''} · {usd(lastFill.pricePerGallon, 3)}/gal
-          </div>
-        )}
-      </div>
-      <div className="hero-strip" role="img" aria-label={`Spend for the last six months: ${strip.map((m) => `${monthLabel(m.k)} ${usd(m.cost, 0)}`).join(', ')}`}>
-        {strip.map((m) => (
-          <div key={m.k} className={`strip-col ${m.k === thisKey ? 'now' : ''}`}>
-            <div className="strip-bar" style={{ height: `${Math.max(4, (m.cost / max) * 100)}%` }} title={`${monthLabel(m.k)}: ${usd(m.cost, 0)}`} />
-            <span>{monthLabel(m.k).split(' ')[0].slice(0, 1)}</span>
-          </div>
-        ))}
-      </div>
-    </section>
-  );
-}
-
 function ChartHead({ title, value, note }: { title: string; value?: string; note?: string }) {
   return (
     <div className="chart-head">
@@ -142,7 +92,6 @@ export function Dashboard({ all, onLog }: { all: FillUpWithStats[]; onLog: () =>
 
   return (
     <>
-      <MonthHero all={all} />
       <div className="filters">
         <div className="segmented" role="group" aria-label="Date range">
           {RANGES.map((r) => (
@@ -152,11 +101,13 @@ export function Dashboard({ all, onLog }: { all: FillUpWithStats[]; onLog: () =>
         <span className="muted small range-note">{rows.length} fill-ups{rows.length ? ` · ${shortDate(rows[0].date)} – ${shortDate(rows[rows.length - 1].date)}` : ''}</span>
       </div>
 
+      <Cluster all={all} rows={rows} rangeLabel={RANGES.find((r) => r.id === range)!.long} />
+
       <div className="stats">
-        <Stat label="Spent" value={usd(s.totalCost, 0)} sub={`${fixed(s.totalGallons, 0)} gal over ${s.fillups} fill-ups`} />
-        <Stat label="Miles driven" value={int(s.miles)} sub={s.avgDaysBetween ? `fill-up every ${fixed(s.avgDaysBetween, 0)} days` : undefined} />
-        <Stat label="Fuel economy" value={s.avgMpg ? `${fixed(s.avgMpg)} MPG` : '—'} sub={dashBias != null ? `dash reads ${fixed(Math.abs(dashBias))}% ${dashBias >= 0 ? 'high' : 'low'}` : 'tank-to-tank'} />
-        <Stat label="Cost per mile" value={s.costPerMile ? `${fixed(s.costPerMile * 100)}¢` : '—'} sub={s.avgPrice ? `avg ${usd(s.avgPrice, 3)}/gal` : undefined} />
+        <Stat label="Spent" value={usd(s.totalCost, 0)} sub={`${s.fillups} fill-up${s.fillups === 1 ? '' : 's'}${s.avgDaysBetween ? ` · every ${fixed(s.avgDaysBetween, 0)} days` : ''}`} />
+        <Stat label="Miles driven" value={int(s.miles)} sub={`${fixed(s.totalGallons, 0)} gal`} />
+        <Stat label="Avg price" value={s.avgPrice ? usd(s.avgPrice, 3) : '—'} sub="per gallon" />
+        <Stat label="Dash accuracy" value={dashBias != null ? `${dashBias >= 0 ? '+' : '−'}${fixed(Math.abs(dashBias))}%` : '—'} sub={dashBias != null ? `dash MPG reads ${dashBias >= 0 ? 'high' : 'low'}` : 'log “MPG shown” to compare'} />
       </div>
 
       <div className="grid">

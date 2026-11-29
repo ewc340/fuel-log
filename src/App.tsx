@@ -46,11 +46,12 @@ export default function App() {
 
   return (
     <div className="app">
+      <a className="skip" href="#main">Skip to content</a>
       <header className="top">
-        <div className="brand"><img src={icon} alt="" width={30} height={30} /><span>Fuel Log</span></div>
+        <h1 className="brand"><img src={icon} alt="" width={30} height={30} /><span>Fuel Log</span></h1>
         <nav className="tabs-top" aria-label="Sections">
           {TABS.filter((t) => t.id !== 'log').map((t) => (
-            <button key={t.id} className={tab === t.id && !editing ? 'on' : ''} aria-current={tab === t.id ? 'page' : undefined} onClick={() => go(t.id)}>{t.label}</button>
+            <a key={t.id} href={`#${t.id}`} className={tab === t.id && !editing ? 'on' : ''} aria-current={tab === t.id ? 'page' : undefined} onClick={(e) => { e.preventDefault(); go(t.id); }}>{t.label}</a>
           ))}
         </nav>
         <div className="top-right">
@@ -58,7 +59,7 @@ export default function App() {
           <button className="primary log-btn" onClick={() => go('log')}><Icon d={ICONS.log} size={18} /> Log fill-up</button>
         </div>
       </header>
-      <main>
+      <main id="main" tabIndex={-1}>
         {memoryOnly && <div className="notice">This browser is blocking storage, so entries last only until you close the page.</div>}
         {sampleCount > 0 && !editing && (
           <div className="notice">
@@ -80,10 +81,10 @@ export default function App() {
       </main>
       <nav className="tabbar" aria-label="Sections">
         {TABS.map((t) => (
-          <button key={t.id} className={`${t.id === 'log' ? 'tab-log' : ''} ${tab === t.id && !editing ? 'on' : ''}`} aria-current={tab === t.id ? 'page' : undefined} onClick={() => go(t.id)}>
+          <a key={t.id} href={`#${t.id}`} className={`${t.id === 'log' ? 'tab-log' : ''} ${tab === t.id && !editing ? 'on' : ''}`} aria-current={tab === t.id ? 'page' : undefined} onClick={(e) => { e.preventDefault(); go(t.id); }}>
             <span className="tab-icon"><Icon d={ICONS[t.id]} size={t.id === 'log' ? 26 : 22} /></span>
             <span className="tab-label">{t.label}</span>
-          </button>
+          </a>
         ))}
       </nav>
     </div>

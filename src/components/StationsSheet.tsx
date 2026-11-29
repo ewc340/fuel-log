@@ -81,8 +81,14 @@ export function StationsSheet({ places, onClose }: { places: PlaceInfo[]; onClos
         </p>
 
         <form className="add-place" onSubmit={add}>
-          <div className="input-wrap"><input id="new-station" aria-label="Station name" placeholder="Station name" value={name} onChange={(e) => setName(e.target.value)} autoComplete="off" /></div>
-          <div className="input-wrap"><input id="new-city" aria-label="City" placeholder="City" value={city} onChange={(e) => setCity(e.target.value)} autoComplete="off" /></div>
+          <div className="field">
+            <label htmlFor="new-station">Station</label>
+            <div className="input-wrap"><input id="new-station" value={name} onChange={(e) => setName(e.target.value)} autoComplete="off" /></div>
+          </div>
+          <div className="field">
+            <label htmlFor="new-city">City</label>
+            <div className="input-wrap"><input id="new-city" value={city} onChange={(e) => setCity(e.target.value)} autoComplete="off" /></div>
+          </div>
           <button type="submit" className="primary" disabled={!name.trim()}>Add</button>
         </form>
         {msg && <p className="ok small" role="status">{msg}</p>}
