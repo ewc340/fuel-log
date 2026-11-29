@@ -238,13 +238,13 @@ export function LogForm({ all, editing, onDone }: Props) {
 
       <section className="block step">
         <h3 className="block-title"><span className="step-num">3</span>After pumping</h3>
-        <div className="two">
+        <div className="half">
           <Field id="dte-after" label="Range now" suffix="mi" hint={f.dteBefore && f.dteAfter && Number(f.dteAfter) > Number(f.dteBefore) ? <>+{int(Number(f.dteAfter) - Number(f.dteBefore))} mi of range added</> : undefined}>
             <input id="dte-after" inputMode="numeric" autoComplete="off" value={f.dteAfter} onChange={on('dteAfter')} />
           </Field>
-          <div className="toggles align-end">
-            <label className="switch"><input id="full-tank" type="checkbox" checked={f.fullTank} onChange={on('fullTank')} /><span className="track" aria-hidden="true" /><span>Filled to full</span></label>
-          </div>
+        </div>
+        <div className="toggles">
+          <label className="switch"><input id="full-tank" type="checkbox" checked={f.fullTank} onChange={on('fullTank')} /><span className="track" aria-hidden="true" /><span>Filled to full</span></label>
         </div>
       </section>
 
@@ -257,11 +257,14 @@ export function LogForm({ all, editing, onDone }: Props) {
 
       {managing && <StationsSheet places={placeList} onClose={() => setManaging(false)} />}
       {error && <p className="error" role="alert">{error}</p>}
-      <div className="actions">
-        {editing && <ConfirmButton className="ghost danger" label="Delete" question="Delete this fill-up?" onConfirm={async () => { await deleteFillUp(editing.id!); onDone(); }} />}
-        <span className="spacer" />
-        {editing && <button type="button" className="ghost" onClick={onDone}>Cancel</button>}
+      <div className={`actions form-actions ${editing ? 'editing' : ''}`}>
         <button type="submit" className="primary wide-btn">{editing ? 'Save changes' : 'Save fill-up'}</button>
+        {editing && <button type="button" className="ghost cancel-btn" onClick={onDone}>Cancel</button>}
+        {editing && (
+          <div className="delete-slot">
+            <ConfirmButton className="link danger" label="Delete fill-up" question="Delete this fill-up?" onConfirm={async () => { await deleteFillUp(editing.id!); onDone(); }} />
+          </div>
+        )}
       </div>
     </form>
   );

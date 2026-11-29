@@ -275,7 +275,6 @@ input[type="datetime-local"]::-webkit-date-and-time-value { text-align: left; }
 .step-num { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--accent-wash); color: var(--accent); font-size: 0.7rem; letter-spacing: 0; }
 .step .pump { margin-top: 0; }
 .gap-top { margin-top: 12px; }
-.toggles.align-end { margin-top: 0; align-self: center; padding-top: 22px; }
 .draft-note { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-top: 14px; padding: 10px 12px; border-radius: 12px; background: var(--accent-wash); font-size: 0.86rem; }
 .field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .field > label { font-size: 0.82rem; font-weight: 500; color: var(--text-2); }
@@ -327,7 +326,8 @@ input[type="datetime-local"]::-webkit-date-and-time-value { text-align: left; }
 .pump-input input {
   flex: 1; min-width: 0; width: 100%; border: 0; outline: 0; background: transparent; text-align: right;
   font: inherit; font-size: inherit; color: var(--pump-digit); caret-color: var(--pump-digit);
-  text-shadow: 0 0 14px rgb(255 176 46 / 0.35); font-variant-numeric: tabular-nums;
+  font-variant-numeric: tabular-nums;
+  -webkit-appearance: none; appearance: none; border-radius: 0; padding: 0;
 }
 .pump-input:focus-within { border-color: var(--pump-digit); box-shadow: 0 0 0 3px rgb(255 176 46 / 0.18); }
 .pump-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 14px; }
@@ -353,7 +353,19 @@ details.more summary::after { content: ''; margin-left: auto; width: 8px; height
 details.more[open] summary::after { transform: rotate(-135deg) translateY(-1px); }
 details.more[open] summary { margin-bottom: 12px; }
 .wide-btn { min-height: 50px; padding-inline: 28px !important; font-size: 1rem; }
-@media (max-width: 559px) { .log .actions .wide-btn { flex: 1 1 100%; order: 10; } }
+.half { max-width: calc(50% - 6px); }
+@media (max-width: 380px) { .half { max-width: none; } }
+/* Phones: Save, then Cancel, full width; Delete set apart underneath. Wide: one row, Delete on the left. */
+.form-actions { flex-direction: column; align-items: stretch; gap: 10px; margin-top: 24px; }
+.form-actions .cancel-btn { min-height: 46px; }
+.delete-slot { display: flex; justify-content: center; margin-top: 6px; padding-top: 12px; border-top: 1px solid var(--border); }
+.delete-slot .confirm { justify-content: center; }
+@media (min-width: 560px) {
+  .form-actions { flex-direction: row; align-items: center; justify-content: flex-end; }
+  .form-actions .delete-slot { order: -1; margin: 0 auto 0 0; padding: 0; border: 0; }
+  .form-actions .cancel-btn { min-height: 50px; padding-inline: 20px; }
+  .form-actions .wide-btn { order: 1; }
+}
 
 /* ---------- Import ---------- */
 .drop { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 30px 16px; margin-top: 14px; border: 2px dashed var(--border-strong); border-radius: var(--radius); cursor: pointer; text-align: center; background: var(--surface-2); transition: border-color 0.15s ease, background 0.15s ease; }
