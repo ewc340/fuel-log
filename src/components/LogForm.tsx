@@ -5,6 +5,7 @@ import type { FillUp, FillUpWithStats } from '../types';
 import { fixed, int, nowLocal, usd } from '../format';
 import { Combo, type ComboOption } from './Combo';
 import { Field } from './Field';
+import { fillThird, pumpMismatch, type PumpField } from '../pump';
 import { StationsSheet } from './StationsSheet';
 import { usePlaces } from '../places';
 
@@ -35,7 +36,7 @@ const initialState = (editing: FillUp | undefined, last: FillUp | undefined) => 
 /** A half-finished new entry survives the app being closed or reloaded (e.g. while you pump). */
 const DRAFT_KEY = 'fuel-log-draft';
 const DRAFT_MAX_AGE = 12 * 3600_000;
-interface Draft { f: FormState; customDate: boolean; totalTouched: boolean; savedAt: number }
+interface Draft { f: FormState; customDate: boolean; auto?: PumpField | null; savedAt: number }
 function readDraft(): Draft | undefined {
   try {
     const d = JSON.parse(localStorage.getItem(DRAFT_KEY) ?? 'null') as Draft | null;
@@ -60,34 +61,37 @@ export function LogForm({ all, editing, onDone }: Props) {
     return () => clearInterval(t);
   }, [customDate]);
   // Total is calculated until you type into it yourself.
-  const [totalTouched, setTotalTouched] = useState(draft?.totalTouched ?? !!editing);
+  // Which of gallons / price / total we calculated (shown as AUTO); the other two are yours.
+  const [auto, setAuto] = useState<PumpField | null>(draft?.auto ?? null);
   const [error, setError] = useState('');
 
   useEffect(() => {
     if (editing) return;
     try {
-      if (hasInput(f)) localStorage.setItem(DRAFT_KEY, JSON.stringify({ f, customDate, totalTouched, savedAt: Date.now() } satisfies Draft));
+      if (hasInput(f)) localStorage.setItem(DRAFT_KEY, JSON.stringify({ f, customDate, auto, savedAt: Date.now() } satisfies Draft));
       else clearDraft();
     } catch { /* storage blocked: the form still works, it just won't survive a reload */ }
-  }, [editing, f, customDate, totalTouched]);
+  }, [editing, f, customDate, auto]);
 
   const discardDraft = () => {
     clearDraft();
     setF(initialState(undefined, last));
     setCustomDate(false);
-    setTotalTouched(false);
+    setAuto(null);
     setRestoredAt(undefined);
   };
 
-  const setField = (k: keyof typeof f, v: string | boolean) =>
-    setF((p) => {
-      const next = { ...p, [k]: v };
-      if (!totalTouched && (k === 'gallons' || k === 'price')) {
-        const g = Number(next.gallons), pr = Number(next.price);
-        next.total = g && pr ? (g * pr).toFixed(2) : '';
-      }
-      return next;
-    });
+  const setField = (k: keyof typeof f, v: string | boolean) => {
+    if (k === 'gallons' || k === 'price' || k === 'total') {
+      const next = fillThird({ gallons: f.gallons, price: f.price, total: f.total, [k]: v as string }, auto, k);
+      setF((p) => ({ ...p, ...next.values }));
+      setAuto(next.auto);
+      return;
+    }
+    setF((p) => ({ ...p, [k]: v }));
+  };
+  const autoTag = (k: PumpField) => auto === k && f[k] ? <span className="pump-tag">auto</span> : null;
+  const mismatch = auto ? undefined : pumpMismatch({ gallons: f.gallons, price: f.price, total: f.total });
   const on = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
     setField(k, e.target.type === 'checkbox' ? (e.target as HTMLInputElement).checked : e.target.value);
 
@@ -224,22 +228,27 @@ export function LogForm({ all, editing, onDone }: Props) {
         <h3 className="block-title"><span className="step-num">2</span>At the pump</h3>
       <div className="pump" role="group" aria-label="Pump readout">
         <div className="pump-total">
-          <label htmlFor="total">Total sale {!totalTouched && f.total && <span className="pump-tag">auto</span>}</label>
+          <label htmlFor="total">Total sale {autoTag('total')}</label>
           <div className="pump-input big">
             <span aria-hidden="true">$</span>
-            <input id="total" inputMode="decimal" autoComplete="off" value={f.total} onChange={(e) => { setTotalTouched(true); on('total')(e); }} />
+            <input id="total" inputMode="decimal" autoComplete="off" value={f.total} onChange={on('total')} />
           </div>
         </div>
         <div className="pump-pair">
           <div>
-            <label htmlFor="gallons">Gallons</label>
+            <label htmlFor="gallons">Gallons {autoTag('gallons')}</label>
             <div className="pump-input"><input id="gallons" inputMode="decimal" autoComplete="off" value={f.gallons} onChange={on('gallons')} /></div>
           </div>
           <div>
-            <label htmlFor="price">Price / gal</label>
+            <label htmlFor="price">Price / gal {autoTag('price')}</label>
             <div className="pump-input"><span aria-hidden="true">$</span><input id="price" inputMode="decimal" autoComplete="off" value={f.price} onChange={on('price')} /></div>
           </div>
         </div>
+        {mismatch != null && (
+          <p className="pump-warn" role="status">
+            These don't add up: {f.gallons} gal × ${f.price} = {usd(mismatch)}. Check one of them.
+          </p>
+        )}
         {priceRef && !f.price && (
           <button type="button" className="pump-hint" onClick={() => setField('price', String(priceRef.pricePerGallon))}>
             Use {usd(priceRef.pricePerGallon, 3)} · {backfilling ? 'price before this date' : 'last price'}{atStation ? ` at ${atStation.station}` : ''}
