@@ -9,7 +9,7 @@ Fuel Log's visual system: a **night-drive instrument cluster**. Recorded from th
 - Built for the pump: one hand, daylight. Touch targets ≥ 44px (form fields 52px, primary actions 54px), body text 16–17px, high contrast.
 - Numbers are tabular everywhere they line up or change.
 
-## Color
+## Colors
 
 Dark (night) is the default; light (daylight) under `prefers-color-scheme: light`. Tokens in `:root`.
 
@@ -29,7 +29,7 @@ Instrument tokens (`--dash-*`, same in both themes): bg `#090c10`, panel `#0f131
 
 **Charts** (`src/theme.ts`, validated with the dataviz palette checker: lightness band, CVD separation, contrast): calculated series amber `#d98404` (dark) / `#b86a00` (light); dash series cyan `#169ab5` / `#0088a8`. Two series max; a legend always names them.
 
-## Type
+## Typography
 
 Bundled, latin-only (`src/fonts.css`), works offline.
 
