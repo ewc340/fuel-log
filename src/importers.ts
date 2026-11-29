@@ -84,7 +84,6 @@ export function toFillUp(raw: Record<string, unknown>, source: string): ParsedRo
   if (price == null && gallons && total != null) price = +(total / gallons).toFixed(3);
   if (total == null && gallons != null && price != null) total = +(gallons * price).toFixed(2);
   if (!date) errors.push('missing or unreadable date');
-  if (odometer == null) errors.push('missing odometer');
   if (gallons == null) errors.push('missing gallons');
   if (price == null || total == null) errors.push('need two of gallons / price / total');
   if (errors.length) return { errors, source };
@@ -94,7 +93,7 @@ export function toFillUp(raw: Record<string, unknown>, source: string): ParsedRo
     errors,
     row: {
       date: date!,
-      odometer: odometer!,
+      odometer,
       gallons: gallons!,
       pricePerGallon: price!,
       totalCost: total!,
@@ -152,7 +151,7 @@ export const CSV_COLUMNS = [
 export function toCsv(rows: FillUp[]): string {
   return Papa.unparse(
     rows.map((r) => ({
-      date: r.date.replace('T', ' '), odometer: r.odometer, gallons: r.gallons,
+      date: r.date.replace('T', ' '), odometer: r.odometer ?? '', gallons: r.gallons,
       price_per_gallon: r.pricePerGallon, total_cost: r.totalCost, station: r.station ?? '', city: r.city ?? '',
       full_tank: r.fullTank, added_from_empty: r.fromEmpty, mpg_before: r.mpgDisplayed ?? '',
       dte_before: r.dteBefore ?? '', dte_after: r.dteAfter ?? '', notes: r.notes ?? '',

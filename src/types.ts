@@ -14,7 +14,8 @@ export interface FillUp {
   sample?: boolean;
   /** Local date-time, "YYYY-MM-DDTHH:mm". */
   date: string;
-  odometer: number;
+  /** Optional: an old fill-up you're backfilling may not have it. */
+  odometer?: number;
   gallons: number;
   pricePerGallon: number;
   totalCost: number;
@@ -40,6 +41,8 @@ export interface FillUpWithStats extends FillUp {
   /** Tank-to-tank MPG, only set on full fills that follow a full fill. */
   mpgComputed?: number;
   costPerMile?: number;
+  /** This fill's cost plus any no-odometer fills since the last reading (they fuelled these miles too). */
+  costForMiles?: number;
   /** What the car promised last time (prev.dteAfter) vs. what you actually got (miles driven + dteBefore). */
   rangeAccuracy?: number;
   /** Odometer is not above the previous (by date) fill-up — likely a typo. */

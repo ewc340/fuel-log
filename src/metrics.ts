@@ -5,32 +5,44 @@ export const toTime = (d: string) => new Date(d).getTime();
 
 /**
  * Sort by date (then odometer) and attach derived stats to each fill-up.
+ * A fill-up with no odometer still counts for money and gallons; its gallons roll into the
+ * next tank-to-tank MPG (like a partial fill), since the miles it covered are only known later.
  * A fill-up whose odometer isn't above the previous one is flagged and excluded from
  * distance stats; the next fill-up measures from the last good one, and its gallons still count toward MPG.
  */
 export function withStats(rows: FillUp[]): FillUpWithStats[] {
-  const sorted = [...rows].sort((a, b) => a.date.localeCompare(b.date) || a.odometer - b.odometer);
+  const sorted = [...rows].sort((a, b) => a.date.localeCompare(b.date) || (a.odometer ?? 0) - (b.odometer ?? 0));
   let lastFullOdo: number | undefined;
   let gallonsSinceFull = 0;
   let prev: FillUp | undefined; // last fill-up with a sane odometer
+  // Money and fill-ups with no odometer since the last reading; they fuelled the next stretch too.
+  let pendingCost = 0;
+  let pendingFills = 0;
   return sorted.map((f) => {
     const out: FillUpWithStats = { ...f };
+    gallonsSinceFull += f.gallons;
+    if (f.odometer == null) {
+      pendingCost += f.totalCost;
+      pendingFills++;
+      return out;
+    }
     if (prev) {
-      const miles = f.odometer - prev.odometer;
+      const miles = f.odometer - prev.odometer!;
       if (miles <= 0) {
         out.odometerIssue = true;
-        gallonsSinceFull += f.gallons;
         return out;
       }
       out.milesSincePrev = miles;
       out.daysSincePrev = (toTime(f.date) - toTime(prev.date)) / DAY;
-      out.costPerMile = f.totalCost / out.milesSincePrev;
-      if (prev.dteAfter && f.dteBefore != null) {
-        out.rangeAccuracy = (out.milesSincePrev + f.dteBefore) / prev.dteAfter;
+      out.costForMiles = f.totalCost + pendingCost;
+      out.costPerMile = out.costForMiles / miles;
+      if (!pendingFills && prev.dteAfter && f.dteBefore != null) {
+        out.rangeAccuracy = (miles + f.dteBefore) / prev.dteAfter;
       }
     }
+    pendingCost = 0;
+    pendingFills = 0;
     // Tank-to-tank: gallons added since the last full fill cover the miles since it.
-    gallonsSinceFull += f.gallons;
     if (f.fullTank) {
       if (lastFullOdo != null && gallonsSinceFull > 0) {
         const miles = f.odometer - lastFullOdo;
@@ -66,7 +78,7 @@ export function summarize(rows: FillUpWithStats[]): Summary {
   const days = rows.map((r) => r.daysSincePrev).filter((d): d is number => d != null);
   const disp = rows.map((r) => r.mpgDisplayed).filter((d): d is number => d != null);
   // Costs attributable to driven miles = fills that have a previous fill.
-  const costWithMiles = sum(rows.filter((r) => (r.milesSincePrev ?? 0) > 0).map((r) => r.totalCost));
+  const costWithMiles = sum(rows.map((r) => r.costForMiles ?? 0));
   return {
     fillups: rows.length,
     totalCost,

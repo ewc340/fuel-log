@@ -31,6 +31,9 @@ describe('importers', () => {
     const rows = parseCsv('Date,Mileage,Gallons,Total\n10/2/2026 5:10 PM,"28,200",10,"$49.90"\n,1,2,3');
     expect(rows[0].row).toMatchObject({ date: '2026-10-02T17:10', odometer: 28200, pricePerGallon: 4.99 });
     expect(rows[1].errors).toContain('missing or unreadable date');
+    const [noOdo] = parseCsv('date,gallons,total\n2024-03-02,10,45');
+    expect(noOdo.errors).toEqual([]);
+    expect(noOdo.row?.odometer).toBeUndefined();
   });
   it('normalises dates', () => {
     expect(normDate('2026-1-5')).toBe('2026-01-05T12:00');
@@ -55,6 +58,20 @@ describe('metrics', () => {
     expect(s[1].milesSincePrev).toBeUndefined();
     expect(s[2].milesSincePrev).toBe(400);
     expect(s[2].mpgComputed).toBeCloseTo(400 / 13);
+  });
+  it('lets a fill-up without odometer feed the next MPG and cost per mile', () => {
+    const s = withStats([
+      f('2026-01-01T10:00', 1000, 10),
+      { ...f('2026-01-05T10:00', 0, 4), odometer: undefined },
+      f('2026-01-10T10:00', 1400, 6),
+    ]);
+    expect(s[1].milesSincePrev).toBeUndefined();
+    expect(s[1].odometerIssue).toBeFalsy();
+    expect(s[2].milesSincePrev).toBe(400);
+    expect(s[2].mpgComputed).toBeCloseTo(40); // 400 mi / (4 + 6) gal
+    const sum = summarize(s);
+    expect(sum.miles).toBe(400);
+    expect(sum.costPerMile).toBeCloseTo((4 + 6) * 5 / 400); // both fills paid for those miles
   });
   it('fills empty months', () => {
     const s = withStats([f('2026-01-01T10:00', 1000, 10), f('2026-03-01T10:00', 1400, 10)]);

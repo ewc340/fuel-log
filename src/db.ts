@@ -76,7 +76,7 @@ export async function deleteAll() {
 }
 
 /** Key used to detect duplicates on import: same minute + same odometer. */
-export const dedupeKey = (f: Pick<FillUp, 'date' | 'odometer'>) => `${f.date.slice(0, 16)}|${f.odometer}`;
+export const dedupeKey = (f: Pick<FillUp, 'date' | 'odometer'>) => `${f.date.slice(0, 16)}|${f.odometer ?? ''}`;
 
 export async function addMany(rows: FillUp[]): Promise<{ added: number; skipped: number }> {
   const existing = new Set((await liveRows()).map(dedupeKey));

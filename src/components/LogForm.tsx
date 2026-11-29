@@ -104,12 +104,23 @@ export function LogForm({ all, editing, onDone }: Props) {
   }, [visible, f.station]);
   const pickPlace = (station: string, city?: string) => setF((p) => ({ ...p, station, city: city ?? p.city }));
 
-  const before = editing ? all.filter((r) => r.odometer < editing.odometer).pop() : last;
-  const atStation = [...all].reverse().find((r) => f.station && r.station?.toLowerCase() === f.station.trim().toLowerCase());
-  const priceRef = atStation ?? last;
-  const lastMpg = [...all].reverse().find((r) => r.mpgDisplayed != null);
-  const miles = n(f.odometer) != null && before ? n(f.odometer)! - before.odometer : undefined;
+  // Hints and checks compare with the fill-ups around the date being entered, not just the latest one.
+  const backfilling = customDate;
+  const refDate = customDate ? f.date : nowLocal();
+  const others = editing ? all.filter((r) => r.id !== editing.id) : all;
+  const earlier = others.filter((r) => r.date < refDate).reverse(); // newest first
+  const prevOdo = earlier.find((r) => r.odometer != null);
+  const nextOdo = others.find((r) => r.date > refDate && r.odometer != null);
+  const atStation = earlier.find((r) => f.station && r.station?.toLowerCase() === f.station.trim().toLowerCase());
+  const priceRef = atStation ?? earlier[0];
+  const lastMpg = earlier.find((r) => r.mpgDisplayed != null);
+  const odoNum = n(f.odometer);
+  const miles = odoNum != null && prevOdo ? odoNum - prevOdo.odometer! : undefined;
+  const pastNext = odoNum != null && nextOdo ? odoNum >= nextOdo.odometer! : false;
   const estMpg = miles && miles > 0 && Number(f.gallons) ? miles / Number(f.gallons) : undefined;
+  const onDay = (d: string) => new Date(d).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+  const prevWord = backfilling || editing ? 'Previous' : 'Last';
+  const blankOk = backfilling ? "Leave blank if you don't remember." : undefined;
 
   async function save(e: React.FormEvent) {
     e.preventDefault();
@@ -118,7 +129,6 @@ export function LogForm({ all, editing, onDone }: Props) {
     if (price == null && gallons && total != null) price = +(total / gallons).toFixed(3);
     if (gallons == null && price && total != null) gallons = +(total / price).toFixed(3);
     if (total == null && gallons != null && price != null) total = +(gallons * price).toFixed(2);
-    if (odo == null) return setError('Enter the odometer reading.');
     if (gallons == null || price == null || total == null) return setError('Enter two of gallons, price per gallon and total.');
     const row: FillUp = {
       date: customDate ? f.date : nowLocal(),
@@ -187,19 +197,21 @@ export function LogForm({ all, editing, onDone }: Props) {
         <h3 className="block-title"><span className="step-num">1</span>Before you pump</h3>
         <Field
           id="odometer" label="Odometer" suffix="mi"
-          hint={miles != null
-            ? (miles > 0
-              ? <><strong>{int(miles)} mi</strong> since last fill-up{estMpg && f.fullTank ? <> · about <strong>{fixed(estMpg)} MPG</strong></> : null}</>
-              : <span className="warn-text">Lower than the last fill-up ({int(before!.odometer)} mi). Check for a typo.</span>)
-            : before ? <>Last: {int(before.odometer)} mi</> : undefined}
+          hint={miles != null && miles <= 0
+            ? <span className="warn-text">Not higher than the fill-up before it ({int(prevOdo!.odometer)} mi on {onDay(prevOdo!.date)}). Check for a typo.</span>
+            : pastNext
+              ? <span className="warn-text">Not lower than the fill-up after it ({int(nextOdo!.odometer)} mi on {onDay(nextOdo!.date)}). Check for a typo.</span>
+              : miles != null
+                ? <><strong>{int(miles)} mi</strong> since the previous fill-up{estMpg && f.fullTank ? <> · about <strong>{fixed(estMpg)} MPG</strong></> : null}</>
+                : <>{prevOdo ? `${prevWord}: ${int(prevOdo.odometer)} mi. ` : ''}{blankOk}</>}
         >
           <input id="odometer" inputMode="numeric" autoComplete="off" value={f.odometer} onChange={on('odometer')} />
         </Field>
         <div className="two gap-top">
-          <Field id="mpg" label="MPG shown" hint={lastMpg ? `Last: ${lastMpg.mpgDisplayed}` : undefined}>
+          <Field id="mpg" label="MPG shown" hint={!f.mpg && blankOk ? blankOk : lastMpg ? `${prevWord}: ${lastMpg.mpgDisplayed}` : undefined}>
             <input id="mpg" inputMode="decimal" autoComplete="off" value={f.mpg} onChange={on('mpg')} />
           </Field>
-          <Field id="dte-before" label="Range left" suffix="mi">
+          <Field id="dte-before" label="Range left" suffix="mi" hint={!f.dteBefore ? blankOk : undefined}>
             <input id="dte-before" inputMode="numeric" autoComplete="off" value={f.dteBefore} onChange={on('dteBefore')} />
           </Field>
         </div>
@@ -230,7 +242,7 @@ export function LogForm({ all, editing, onDone }: Props) {
         </div>
         {priceRef && !f.price && (
           <button type="button" className="pump-hint" onClick={() => setField('price', String(priceRef.pricePerGallon))}>
-            Use {usd(priceRef.pricePerGallon, 3)} · last price{atStation ? ` at ${atStation.station}` : ''}
+            Use {usd(priceRef.pricePerGallon, 3)} · {backfilling ? 'price before this date' : 'last price'}{atStation ? ` at ${atStation.station}` : ''}
           </button>
         )}
       </div>
@@ -239,7 +251,7 @@ export function LogForm({ all, editing, onDone }: Props) {
       <section className="block step">
         <h3 className="block-title"><span className="step-num">3</span>After pumping</h3>
         <div className="half">
-          <Field id="dte-after" label="Range now" suffix="mi" hint={f.dteBefore && f.dteAfter && Number(f.dteAfter) > Number(f.dteBefore) ? <>+{int(Number(f.dteAfter) - Number(f.dteBefore))} mi of range added</> : undefined}>
+          <Field id="dte-after" label="Range now" suffix="mi" hint={f.dteBefore && f.dteAfter && Number(f.dteAfter) > Number(f.dteBefore) ? <>+{int(Number(f.dteAfter) - Number(f.dteBefore))} mi of range added</> : !f.dteAfter ? blankOk : undefined}>
             <input id="dte-after" inputMode="numeric" autoComplete="off" value={f.dteAfter} onChange={on('dteAfter')} />
           </Field>
         </div>

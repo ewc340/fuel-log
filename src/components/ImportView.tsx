@@ -52,7 +52,7 @@ export function ImportView({ count }: { count: number }) {
         <p className="muted">
           Drop a <strong>CSV</strong> (one row per fill-up) or select your <strong>Obsidian notes</strong> (.md files with the
           frontmatter fields). Headers are matched loosely: <code>mileage</code> or <code>odometer</code>, <code>date_gas_added</code> or <code>date</code>, etc.
-          Any two of gallons / price / total is enough. Rows with the same date and odometer as an existing entry are skipped.
+          Any two of gallons / price / total is enough; mileage is optional. Rows with the same date and odometer as an existing entry are skipped.
         </p>
         <label
           className={`drop ${drag ? 'over' : ''}`}
