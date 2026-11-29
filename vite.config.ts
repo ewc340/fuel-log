@@ -14,6 +14,8 @@ export default defineConfig(({ mode }) => ({
           react(),
           VitePWA({
             registerType: 'autoUpdate',
+            // Let the API and Cloudflare Access login/logout pages reach the network.
+            workbox: { navigateFallbackDenylist: [/^\/api\//, /^\/cdn-cgi\//] },
             includeAssets: ['icon.svg'],
             manifest: {
               name: 'Fuel Log',

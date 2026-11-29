@@ -1,6 +1,17 @@
 /** One trip to the pump. Mirrors the Obsidian frontmatter, plus `fullTank`. */
 export interface FillUp {
+  /** Local IndexedDB key (differs per device). */
   id?: number;
+  /** Stable id shared across devices. */
+  uid?: string;
+  /** Last local change (ms); last write wins when syncing. */
+  updatedAt?: number;
+  /** Soft-deleted so the deletion can sync; hidden from the UI. */
+  deleted?: boolean;
+  /** 1 = changed locally and not yet pushed. */
+  dirty?: number;
+  /** Example data; never synced. */
+  sample?: boolean;
   /** Local date-time, "YYYY-MM-DDTHH:mm". */
   date: string;
   odometer: number;

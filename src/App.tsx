@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { db, memoryOnly, removeSample } from './db';
+import { liveRows, memoryOnly, removeSample } from './db';
+import { SyncBadge } from './components/SyncBadge';
 import icon from './icon.svg';
 import { withStats } from './metrics';
 import type { FillUp } from './types';
@@ -20,7 +21,7 @@ const TABS: { id: Tab; label: string; icon: string }[] = [
 export default function App() {
   const [tab, setTab] = useState<Tab>(() => (location.hash.slice(1) as Tab) || 'dashboard');
   const [editing, setEditing] = useState<FillUp | undefined>();
-  const raw = useLiveQuery(() => db.fillups.toArray(), []);
+  const raw = useLiveQuery(liveRows, []);
   const all = useMemo(() => withStats(raw ?? []), [raw]);
 
   const go = (t: Tab) => {
@@ -29,12 +30,13 @@ export default function App() {
     try { history.replaceState(null, '', `#${t}`); } catch { /* sandboxed frame */ }
     window.scrollTo(0, 0);
   };
-  const sampleCount = useMemo(() => all.filter((r) => r.notes === 'sample').length, [all]);
+  const sampleCount = useMemo(() => all.filter((r) => r.sample).length, [all]);
 
   return (
     <div className="app">
       <header className="top">
         <div className="brand"><img src={icon} alt="" width={28} height={28} /> Fuel Log</div>
+        <SyncBadge />
         <nav className="tabs-top">
           {TABS.map((t) => <button key={t.id} className={tab === t.id ? 'on' : ''} onClick={() => go(t.id)}>{t.label}</button>)}
         </nav>

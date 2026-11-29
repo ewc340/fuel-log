@@ -40,6 +40,12 @@ code { font-size: 0.85em; background: var(--bg); padding: 1px 4px; border-radius
 }
 .top { display: flex; align-items: center; justify-content: space-between; padding: 16px 0; }
 .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 1.1rem; }
+.top { gap: 12px; flex-wrap: wrap; }
+.sync { display: inline-flex; align-items: center; gap: 6px; font-size: 0.78rem; color: var(--text-2); background: none; border: 1px solid var(--border); border-radius: 999px; padding: 4px 10px; cursor: pointer; text-decoration: none; margin-right: auto; }
+.sync .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--text-2); }
+.sync.ok .dot { background: var(--ok); }
+.sync.bad { color: var(--danger); border-color: var(--danger); }
+.sync.bad .dot { background: var(--danger); }
 .tabs-top { display: none; gap: 4px; }
 .tabs-top button { background: none; border: 0; padding: 8px 14px; border-radius: 999px; cursor: pointer; color: var(--text-2); }
 .tabs-top button.on { background: var(--accent-wash); color: var(--text); font-weight: 600; }

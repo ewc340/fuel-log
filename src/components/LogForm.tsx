@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { db } from '../db';
+import { saveFillUp } from '../db';
 import type { FillUp, FillUpWithStats } from '../types';
 import { fixed, int, nowLocal, usd } from '../format';
 import { Combo, type ComboOption } from './Combo';
@@ -92,8 +92,8 @@ export function LogForm({ all, editing, onDone }: Props) {
       mpgDisplayed: n(f.mpg), dteBefore: n(f.dteBefore), dteAfter: n(f.dteAfter),
       notes: f.notes.trim() || undefined, createdAt: editing?.createdAt ?? Date.now(),
     };
-    if (editing?.id != null) await db.fillups.put({ ...row, id: editing.id });
-    else await db.fillups.add(row);
+    // Keep the identity fields of an edited row; drop derived stats.
+    await saveFillUp(editing ? { ...row, id: editing.id, uid: editing.uid, sample: editing.sample } : row);
     onDone();
   }
 

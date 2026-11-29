@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { addMany, db, removeSample } from '../db';
+import { addMany, deleteAll, liveRows, removeSample } from '../db';
 import { ConfirmButton } from './ConfirmButton';
+import { SYNC_ENABLED } from '../sync';
 import { CSV_COLUMNS, parseFiles, toCsv, type ParsedRow } from '../importers';
 import { sampleData } from '../sample';
 import { int, shortDate, usd } from '../format';
@@ -102,12 +103,12 @@ export function ImportView({ count }: { count: number }) {
 
       <div className="card">
         <h2>Your data</h2>
-        <p className="muted">{count} fill-ups stored in this browser. Export regularly as a backup — the export re-imports cleanly.</p>
+        <p className="muted">{count} fill-ups stored in this browser{SYNC_ENABLED ? ' and synced to your account' : ''}. Export regularly as a backup — the export re-imports cleanly.</p>
         <div className="actions left wrap">
-          <button className="ghost" disabled={!count} onClick={async () => setMsg(await deliver(`fuel-log-${new Date().toISOString().slice(0, 10)}.csv`, toCsv(await db.fillups.orderBy('date').toArray()), 'text/csv'))}>{EMBEDDED ? 'Copy all as CSV' : 'Export CSV'}</button>
+          <button className="ghost" disabled={!count} onClick={async () => setMsg(await deliver(`fuel-log-${new Date().toISOString().slice(0, 10)}.csv`, toCsv((await liveRows()).sort((a, b) => a.date.localeCompare(b.date))), 'text/csv'))}>{EMBEDDED ? 'Copy all as CSV' : 'Export CSV'}</button>
           <button className="ghost" onClick={async () => { const r = await addMany(sampleData()); setMsg(`Loaded ${r.added} sample fill-ups.`); }}>Load sample data</button>
           <button className="ghost" disabled={!count} onClick={async () => { const n = await removeSample(); setMsg(`Removed ${n} sample fill-ups.`); }}>Remove sample data</button>
-          <ConfirmButton className="ghost danger" disabled={!count} label="Delete everything" question={`Delete all ${count} fill-ups on this device?`} onConfirm={() => db.fillups.clear()} />
+          <ConfirmButton className="ghost danger" disabled={!count} label="Delete everything" question={`Delete all ${count} fill-ups, including on your other devices?`} onConfirm={() => deleteAll()} />
         </div>
       </div>
     </>

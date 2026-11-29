@@ -29,7 +29,7 @@ export function sampleData(): FillUp[] {
       date: `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`,
       odometer: odo, gallons, pricePerGallon: price, totalCost: +(gallons * price).toFixed(2),
       station, city, fullTank: true, fromEmpty: dteBefore < 40,
-      mpgDisplayed: +(mpg * (1.02 + rand() * 0.04)).toFixed(1), dteBefore, dteAfter, notes: 'sample', createdAt: Date.now(),
+      mpgDisplayed: +(mpg * (1.02 + rand() * 0.04)).toFixed(1), dteBefore, dteAfter, sample: true, createdAt: Date.now(),
     });
   }
   return out;

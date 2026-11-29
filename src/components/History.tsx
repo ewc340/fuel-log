@@ -1,4 +1,4 @@
-import { db } from '../db';
+import { deleteFillUp } from '../db';
 import { ConfirmButton } from './ConfirmButton';
 import type { FillUp, FillUpWithStats } from '../types';
 import { fixed, int, shortDate, usd } from '../format';
@@ -34,7 +34,7 @@ export function History({ rows, onEdit }: { rows: FillUpWithStats[]; onEdit: (f:
                 <td className="num">{fixed(r.mpgDisplayed)}</td>
                 <td className="row-actions">
                   <button className="link" onClick={() => onEdit(r)}>Edit</button>
-                  <ConfirmButton label="Delete" question="Delete?" onConfirm={() => db.fillups.delete(r.id!)} />
+                  <ConfirmButton label="Delete" question="Delete?" onConfirm={() => deleteFillUp(r.id!)} />
                 </td>
               </tr>
             ))}

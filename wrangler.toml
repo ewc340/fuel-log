@@ -1,0 +1,22 @@
+name = "fuel-log"
+main = "worker/index.ts"
+compatibility_date = "2025-06-01"
+workers_dev = true
+# Preview URLs would bypass the Access login on workers.dev, so keep them off.
+preview_urls = false
+
+[assets]
+directory = "./dist"
+binding = "ASSETS"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "fuel-log"
+# Filled in automatically by the deploy workflow (scripts/resolve-d1.mjs); not a secret.
+database_id = "00000000-0000-0000-0000-000000000000"
+migrations_dir = "worker/migrations"
+
+[vars]
+# From Zero Trust → Access → Applications → fuel-log. Not secrets: the Worker verifies login tokens against them.
+ACCESS_TEAM_DOMAIN = ""
+ACCESS_AUD = ""

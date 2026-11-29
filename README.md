@@ -12,19 +12,35 @@ npm run build      # static site in dist/ — host anywhere (Netlify, Vercel, Cl
 npm run build:preview  # single self-contained HTML file in dist-artifact/ (no service worker), for a shareable preview
 ```
 
-## Deployment
+## Deployment (Cloudflare)
 
-Pushing to `main` deploys to **GitHub Pages** via GitHub Actions (`.github/workflows/deploy.yml`):
-install → unit tests → build → publish `dist/` to `https://<user>.github.io/<repo>/`.
-Pull requests and other branches run tests and a build only (`ci.yml`), so a broken change never reaches the live site.
+One Cloudflare Worker serves the app and a small sync API; data lives in a D1 database; Cloudflare Access puts a
+login in front of everything. Pushing to `main` runs `.github/workflows/deploy.yml`:
+tests → build (with sync on) → find or create the D1 database → apply migrations → `wrangler deploy`.
+Pull requests and other branches only run tests and builds (`ci.yml`).
 
-One-time setup: repo **Settings → Pages → Build and deployment → Source: GitHub Actions**.
-GitHub Pages on a *private* repo needs a paid plan (Pro/Team); on a free account make the repo public.
-The repo holds only code — fill-up data lives in each browser's IndexedDB, never in the repo.
+```
+phone / laptop ──► Cloudflare Access (login) ──► Worker ──► static app (dist/)
+   IndexedDB  ◄──── POST /api/sync (push dirty rows, pull newer) ────► D1: records table
+```
 
-The app is fully static (hash routing, no server), so any static host works too.
-To use one with private repos on a free plan, swap the deploy job for Cloudflare Pages or Netlify (both have
-official GitHub Actions and need one API token stored as a repository secret).
+**Sync model.** The app always reads and writes IndexedDB first, so it works offline. Changed rows are marked dirty and
+pushed to `/api/sync`, which also returns everything newer than the device's last sync. Each record has a stable `uid`;
+conflicts resolve by last write (`updatedAt`); deletes are tombstones so they reach other devices. The server stores
+records in a generic `records(user_id, collection, uid, data, …)` table (`worker/migrations`), so the same Worker
+pattern can back other apps. Sample data never syncs.
+
+**Login.** The Worker verifies the Cloudflare Access JWT (`Cf-Access-Jwt-Assertion`) against `ACCESS_TEAM_DOMAIN` and
+`ACCESS_AUD` in `wrangler.toml` and uses the email as the user id. If those aren't set, the API refuses requests.
+
+**One-time setup**
+1. GitHub secrets: `CLOUDFLARE_API_TOKEN` (template *Edit Cloudflare Workers* + *Account → D1 → Edit*) and `CLOUDFLARE_ACCOUNT_ID`.
+2. Merge to `main`; the workflow creates the database and deploys to `https://fuel-log.<subdomain>.workers.dev`.
+3. Worker → Settings → Domains & Routes → workers.dev → enable Cloudflare Access; allow your email.
+4. Put the team domain and the application's AUD tag in `wrangler.toml` `[vars]` and push.
+
+**Local development with sync:** create `.dev.vars` containing `DEV_USER_EMAIL=you@example.com`, then `npm run dev:worker`
+(serves on http://localhost:8787 with a local D1). `npm run dev` runs the app alone, without sync.
 
 ## What it does today (v0.1)
 
@@ -60,16 +76,14 @@ Your Obsidian fields map 1:1, plus one new field:
 ## Architecture
 
 - React + TypeScript + Vite; `vite-plugin-pwa` for install/offline.
-- **IndexedDB via Dexie**: data lives on the device, works offline, no account needed.
+- **IndexedDB via Dexie**: data lives on the device first and works offline; synced through the Worker when deployed.
+- **Cloudflare Worker + D1** (`worker/`): static hosting, `/api/sync`, login via Cloudflare Access.
 - Recharts for charts; PapaParse for CSV.
 - Pure logic (`importers.ts`, `metrics.ts`) has no React or DB code, so it can be shared with a native app or a server.
 
 ## Roadmap — fleshing out the idea
 
-**Phase 2 — sync across phone & laptop (the main gap today)**
-Data is per-device right now. Add an optional account and sync, e.g. Supabase (Postgres + auth + row-level security)
-with a `fillups` table mirroring `FillUp`. Keep IndexedDB as the offline cache and sync on reconnect.
-Dexie Cloud is a drop-in alternative if you want less backend work.
+**Phase 2 — sync across phone & laptop** ✅ Cloudflare Worker + D1 + Access (see Deployment).
 
 **Phase 3 — faster logging at the pump**
 - Receipt photo → OCR/vision model to pre-fill gallons, price, total, and station.
