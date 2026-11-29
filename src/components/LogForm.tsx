@@ -13,9 +13,8 @@ const n = (v: string) => (v.trim() === '' ? undefined : Number(v));
 const whenLabel = (d: string) =>
   new Date(d).toLocaleString('en-US', { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 
-export function LogForm({ all, editing, onDone }: Props) {
-  const last = all.length ? all[all.length - 1] : undefined;
-  const [f, setF] = useState(() => ({
+type FormState = ReturnType<typeof initialState>;
+const initialState = (editing: FillUp | undefined, last: FillUp | undefined) => ({
     date: editing?.date ?? nowLocal(),
     odometer: s(editing?.odometer),
     gallons: s(editing?.gallons),
@@ -29,9 +28,29 @@ export function LogForm({ all, editing, onDone }: Props) {
     dteBefore: s(editing?.dteBefore),
     dteAfter: s(editing?.dteAfter),
     notes: editing?.notes ?? '',
-  }));
+});
+
+/** A half-finished new entry survives the app being closed or reloaded (e.g. while you pump). */
+const DRAFT_KEY = 'fuel-log-draft';
+const DRAFT_MAX_AGE = 12 * 3600_000;
+interface Draft { f: FormState; customDate: boolean; totalTouched: boolean; savedAt: number }
+function readDraft(): Draft | undefined {
+  try {
+    const d = JSON.parse(localStorage.getItem(DRAFT_KEY) ?? 'null') as Draft | null;
+    return d && Date.now() - d.savedAt < DRAFT_MAX_AGE ? d : undefined;
+  } catch { return undefined; }
+}
+const clearDraft = () => { try { localStorage.removeItem(DRAFT_KEY); } catch { /* storage blocked */ } };
+const hasInput = (f: FormState) =>
+  [f.odometer, f.gallons, f.price, f.total, f.mpg, f.dteBefore, f.dteAfter, f.notes].some((v) => v.trim() !== '');
+
+export function LogForm({ all, editing, onDone }: Props) {
+  const last = all.length ? all[all.length - 1] : undefined;
+  const [draft] = useState(() => (editing ? undefined : readDraft()));
+  const [restoredAt, setRestoredAt] = useState(draft?.savedAt);
+  const [f, setF] = useState<FormState>(() => draft?.f ?? initialState(editing, last));
   // New entries are timestamped "now" (at the moment you save) unless you pick another time.
-  const [customDate, setCustomDate] = useState(!!editing);
+  const [customDate, setCustomDate] = useState(draft?.customDate ?? !!editing);
   const [, tick] = useState(0);
   useEffect(() => {
     if (customDate) return;
@@ -39,8 +58,24 @@ export function LogForm({ all, editing, onDone }: Props) {
     return () => clearInterval(t);
   }, [customDate]);
   // Total is calculated until you type into it yourself.
-  const [totalTouched, setTotalTouched] = useState(!!editing);
+  const [totalTouched, setTotalTouched] = useState(draft?.totalTouched ?? !!editing);
   const [error, setError] = useState('');
+
+  useEffect(() => {
+    if (editing) return;
+    try {
+      if (hasInput(f)) localStorage.setItem(DRAFT_KEY, JSON.stringify({ f, customDate, totalTouched, savedAt: Date.now() } satisfies Draft));
+      else clearDraft();
+    } catch { /* storage blocked: the form still works, it just won't survive a reload */ }
+  }, [editing, f, customDate, totalTouched]);
+
+  const discardDraft = () => {
+    clearDraft();
+    setF(initialState(undefined, last));
+    setCustomDate(false);
+    setTotalTouched(false);
+    setRestoredAt(undefined);
+  };
 
   const setField = (k: keyof typeof f, v: string | boolean) =>
     setF((p) => {
@@ -104,10 +139,10 @@ export function LogForm({ all, editing, onDone }: Props) {
     };
     // Keep the identity fields of an edited row; drop derived stats.
     await saveFillUp(editing ? { ...row, id: editing.id, uid: editing.uid, sample: editing.sample } : row);
+    if (!editing) clearDraft();
     onDone();
   }
 
-  const hasDashExtras = !!(editing?.mpgDisplayed ?? editing?.dteBefore ?? editing?.dteAfter ?? editing?.notes);
 
   return (
     <form className="card log" onSubmit={save} noValidate>
@@ -126,6 +161,12 @@ export function LogForm({ all, editing, onDone }: Props) {
           </div>
         )}
       </div>
+      {restoredAt && hasInput(f) && (
+        <div className="draft-note" role="status">
+          <span>Picked up where you left off at {new Date(restoredAt).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}.</span>
+          <button type="button" className="link" onClick={discardDraft}>Start over</button>
+        </div>
+      )}
 
       <section className="block">
         <h3 className="block-title">Station</h3>
@@ -147,7 +188,34 @@ export function LogForm({ all, editing, onDone }: Props) {
         </div>
       </section>
 
-      <section className="pump" aria-label="Pump readout">
+      <section className="block step">
+        <h3 className="block-title"><span className="step-num">1</span>Before you pump</h3>
+        <Field
+          id="odometer" label="Odometer" suffix="mi"
+          hint={miles != null
+            ? (miles > 0
+              ? <><strong>{int(miles)} mi</strong> since last fill-up{estMpg && f.fullTank ? <> · about <strong>{fixed(estMpg)} MPG</strong></> : null}</>
+              : <span className="warn-text">Lower than the last fill-up ({int(before!.odometer)} mi). Check for a typo.</span>)
+            : before ? <>Last: {int(before.odometer)} mi</> : undefined}
+        >
+          <input id="odometer" inputMode="numeric" autoComplete="off" value={f.odometer} onChange={on('odometer')} />
+        </Field>
+        <div className="two gap-top">
+          <Field id="mpg" label="MPG shown" hint={lastMpg ? `Last: ${lastMpg.mpgDisplayed}` : undefined}>
+            <input id="mpg" inputMode="decimal" autoComplete="off" value={f.mpg} onChange={on('mpg')} />
+          </Field>
+          <Field id="dte-before" label="Range left" suffix="mi">
+            <input id="dte-before" inputMode="numeric" autoComplete="off" value={f.dteBefore} onChange={on('dteBefore')} />
+          </Field>
+        </div>
+        <div className="toggles">
+          <label className="switch"><input id="from-empty" type="checkbox" checked={f.fromEmpty} onChange={on('fromEmpty')} /><span className="track" aria-hidden="true" /><span>Added from empty</span></label>
+        </div>
+      </section>
+
+      <section className="block step">
+        <h3 className="block-title"><span className="step-num">2</span>At the pump</h3>
+      <div className="pump" role="group" aria-label="Pump readout">
         <div className="pump-total">
           <label htmlFor="total">Total sale {!totalTouched && f.total && <span className="pump-tag">auto</span>}</label>
           <div className="pump-input big">
@@ -170,39 +238,23 @@ export function LogForm({ all, editing, onDone }: Props) {
             Use {usd(priceRef.pricePerGallon, 3)} · last price{atStation ? ` at ${atStation.station}` : ''}
           </button>
         )}
+      </div>
       </section>
 
-      <section className="block">
-        <h3 className="block-title">Car</h3>
-        <Field
-          id="odometer" label="Odometer" suffix="mi"
-          hint={miles != null
-            ? (miles > 0
-              ? <><strong>{int(miles)} mi</strong> since last fill-up{estMpg && f.fullTank ? <> · about <strong>{fixed(estMpg)} MPG</strong></> : null}</>
-              : <span className="warn-text">Lower than the last fill-up ({int(before!.odometer)} mi). Check for a typo.</span>)
-            : before ? <>Last: {int(before.odometer)} mi</> : undefined}
-        >
-          <input id="odometer" inputMode="numeric" autoComplete="off" value={f.odometer} onChange={on('odometer')} />
-        </Field>
-        <div className="toggles">
-          <label className="switch"><input id="full-tank" type="checkbox" checked={f.fullTank} onChange={on('fullTank')} /><span className="track" aria-hidden="true" /><span>Filled to full</span></label>
-          <label className="switch"><input id="from-empty" type="checkbox" checked={f.fromEmpty} onChange={on('fromEmpty')} /><span className="track" aria-hidden="true" /><span>Added from empty</span></label>
-        </div>
-      </section>
-
-      <details className="block more" open={hasDashExtras}>
-        <summary><h3 className="block-title">Dashboard readings &amp; notes</h3><span className="muted small">Optional</span></summary>
-        <div className="three">
-          <Field id="mpg" label="MPG shown" hint={lastMpg ? `Last: ${lastMpg.mpgDisplayed}` : undefined}>
-            <input id="mpg" inputMode="decimal" autoComplete="off" value={f.mpg} onChange={on('mpg')} />
-          </Field>
-          <Field id="dte-before" label="Range before" suffix="mi">
-            <input id="dte-before" inputMode="numeric" autoComplete="off" value={f.dteBefore} onChange={on('dteBefore')} />
-          </Field>
-          <Field id="dte-after" label="Range after" suffix="mi">
+      <section className="block step">
+        <h3 className="block-title"><span className="step-num">3</span>After pumping</h3>
+        <div className="two">
+          <Field id="dte-after" label="Range now" suffix="mi" hint={f.dteBefore && f.dteAfter && Number(f.dteAfter) > Number(f.dteBefore) ? <>+{int(Number(f.dteAfter) - Number(f.dteBefore))} mi of range added</> : undefined}>
             <input id="dte-after" inputMode="numeric" autoComplete="off" value={f.dteAfter} onChange={on('dteAfter')} />
           </Field>
+          <div className="toggles align-end">
+            <label className="switch"><input id="full-tank" type="checkbox" checked={f.fullTank} onChange={on('fullTank')} /><span className="track" aria-hidden="true" /><span>Filled to full</span></label>
+          </div>
         </div>
+      </section>
+
+      <details className="block more" open={!!f.notes}>
+        <summary><h3 className="block-title">Notes</h3><span className="muted small">Optional</span></summary>
         <Field id="notes" label="Notes">
           <textarea id="notes" rows={2} value={f.notes} onChange={on('notes')} />
         </Field>

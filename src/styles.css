@@ -271,6 +271,12 @@ input[type="datetime-local"]::-webkit-date-and-time-value { text-align: left; }
 .three { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-bottom: 12px; }
 .three > :first-child { grid-column: 1 / -1; }
 @media (min-width: 560px) { .three { grid-template-columns: repeat(3, minmax(0, 1fr)); } .three > :first-child { grid-column: auto; } }
+.step .block-title { display: flex; align-items: center; gap: 8px; }
+.step-num { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--accent-wash); color: var(--accent); font-size: 0.7rem; letter-spacing: 0; }
+.step .pump { margin-top: 0; }
+.gap-top { margin-top: 12px; }
+.toggles.align-end { margin-top: 0; align-self: center; padding-top: 22px; }
+.draft-note { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-top: 14px; padding: 10px 12px; border-radius: 12px; background: var(--accent-wash); font-size: 0.86rem; }
 .field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .field > label { font-size: 0.82rem; font-weight: 500; color: var(--text-2); }
 .input-wrap {

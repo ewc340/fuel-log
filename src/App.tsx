@@ -71,7 +71,7 @@ export default function App() {
         ) : tab === 'dashboard' ? (
           <Dashboard all={all} onLog={() => go('log')} />
         ) : tab === 'log' ? (
-          <LogForm key={all.length} all={all} onDone={() => go('history')} />
+          <LogForm key="new" all={all} onDone={() => go('history')} />
         ) : tab === 'history' ? (
           <History rows={all} onEdit={setEditing} />
         ) : (
