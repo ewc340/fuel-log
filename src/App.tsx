@@ -11,18 +11,31 @@ import { History } from './components/History';
 import { ImportView } from './components/ImportView';
 
 type Tab = 'dashboard' | 'log' | 'history' | 'import';
-const TABS: { id: Tab; label: string; icon: string }[] = [
-  { id: 'dashboard', label: 'Dashboard', icon: 'M4 20V10M10 20V4M16 20v-7M22 20H2' },
-  { id: 'log', label: 'Log', icon: 'M12 5v14M5 12h14' },
-  { id: 'history', label: 'History', icon: 'M4 6h16M4 12h16M4 18h10' },
-  { id: 'import', label: 'Import', icon: 'M12 3v12m0 0-4-4m4 4 4-4M4 17v3h16v-3' },
+const ICONS: Record<Tab, string> = {
+  dashboard: 'M4 19V11M10 19V5M16 19v-6M3 21h18',
+  log: 'M12 5v14M5 12h14',
+  history: 'M12 7v5l3 2M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z',
+  import: 'M12 4v11m0 0-4-4m4 4 4-4M5 20h14',
+};
+const TABS: { id: Tab; label: string }[] = [
+  { id: 'dashboard', label: 'Dashboard' },
+  { id: 'history', label: 'History' },
+  { id: 'log', label: 'Log' },
+  { id: 'import', label: 'Import' },
 ];
+const Icon = ({ d, size = 22 }: { d: string; size?: number }) => (
+  <svg viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d} /></svg>
+);
 
 export default function App() {
-  const [tab, setTab] = useState<Tab>(() => (location.hash.slice(1) as Tab) || 'dashboard');
+  const [tab, setTab] = useState<Tab>(() => {
+    const h = location.hash.slice(1) as Tab;
+    return TABS.some((t) => t.id === h) ? h : 'dashboard';
+  });
   const [editing, setEditing] = useState<FillUp | undefined>();
   const raw = useLiveQuery(liveRows, []);
   const all = useMemo(() => withStats(raw ?? []), [raw]);
+  const sampleCount = useMemo(() => all.filter((r) => r.sample).length, [all]);
 
   const go = (t: Tab) => {
     setTab(t);
@@ -30,29 +43,33 @@ export default function App() {
     try { history.replaceState(null, '', `#${t}`); } catch { /* sandboxed frame */ }
     window.scrollTo(0, 0);
   };
-  const sampleCount = useMemo(() => all.filter((r) => r.sample).length, [all]);
 
   return (
     <div className="app">
       <header className="top">
-        <div className="brand"><img src={icon} alt="" width={28} height={28} /> Fuel Log</div>
-        <SyncBadge />
-        <nav className="tabs-top">
-          {TABS.map((t) => <button key={t.id} className={tab === t.id ? 'on' : ''} onClick={() => go(t.id)}>{t.label}</button>)}
+        <div className="brand"><img src={icon} alt="" width={30} height={30} /><span>Fuel Log</span></div>
+        <nav className="tabs-top" aria-label="Sections">
+          {TABS.filter((t) => t.id !== 'log').map((t) => (
+            <button key={t.id} className={tab === t.id && !editing ? 'on' : ''} aria-current={tab === t.id ? 'page' : undefined} onClick={() => go(t.id)}>{t.label}</button>
+          ))}
         </nav>
+        <div className="top-right">
+          <SyncBadge />
+          <button className="primary log-btn" onClick={() => go('log')}><Icon d={ICONS.log} size={18} /> Log fill-up</button>
+        </div>
       </header>
       <main>
-        {memoryOnly && <div className="banner">This browser is blocking storage, so entries last only until you close the page.</div>}
+        {memoryOnly && <div className="notice">This browser is blocking storage, so entries last only until you close the page.</div>}
         {sampleCount > 0 && !editing && (
-          <div className="banner">
-            <span>Showing {sampleCount} sample fill-ups so you can explore. Your own entries are kept when you remove them.</span>
-            <button className="ghost" onClick={() => removeSample()}>Remove sample data</button>
+          <div className="notice">
+            <span>Showing {sampleCount} sample fill-ups so you can explore. Your own entries stay when you remove them.</span>
+            <button className="ghost small-btn" onClick={() => removeSample()}>Remove sample data</button>
           </div>
         )}
         {raw === undefined ? null : editing ? (
           <LogForm key={editing.id} all={all} editing={editing} onDone={() => setEditing(undefined)} />
         ) : tab === 'dashboard' ? (
-          <Dashboard all={all} />
+          <Dashboard all={all} onLog={() => go('log')} />
         ) : tab === 'log' ? (
           <LogForm key={all.length} all={all} onDone={() => go('history')} />
         ) : tab === 'history' ? (
@@ -61,11 +78,11 @@ export default function App() {
           <ImportView count={all.length} />
         )}
       </main>
-      <nav className="tabs-bottom">
+      <nav className="tabbar" aria-label="Sections">
         {TABS.map((t) => (
-          <button key={t.id} className={tab === t.id ? 'on' : ''} onClick={() => go(t.id)}>
-            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d={t.icon} /></svg>
-            {t.label}
+          <button key={t.id} className={`${t.id === 'log' ? 'tab-log' : ''} ${tab === t.id && !editing ? 'on' : ''}`} aria-current={tab === t.id ? 'page' : undefined} onClick={() => go(t.id)}>
+            <span className="tab-icon"><Icon d={ICONS[t.id]} size={t.id === 'log' ? 26 : 22} /></span>
+            <span className="tab-label">{t.label}</span>
           </button>
         ))}
       </nav>

@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 
 /** Chart colours, selected per mode (SVG attributes need concrete values, not CSS vars). */
-const LIGHT = { s1: '#257de0', s2: '#f47230', grid: '#e6e6e3', axis: '#666666', text: '#191919', surface: '#ffffff' };
-const DARK = { s1: '#338ced', s2: '#e76624', grid: '#333333', axis: '#9c9c9c', text: '#efefef', surface: '#1f1f1f' };
+const LIGHT = { s1: '#257de0', s2: '#f47230', grid: '#e8ecf2', axis: '#66758a', text: '#101827', surface: '#ffffff' };
+const DARK = { s1: '#338ced', s2: '#e76624', grid: '#243041', axis: '#8b98ab', text: '#e8edf4', surface: '#141b25' };
 export type ChartTheme = typeof LIGHT;
 
 export function useChartTheme(): ChartTheme {

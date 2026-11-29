@@ -4,6 +4,7 @@ import App from './App';
 import { addMany, db, initDb } from './db';
 import { startSync } from './sync';
 import { sampleData } from './sample';
+import './fonts.css';
 import './styles.css';
 
 /** The hosted preview build opens with sample data once, so there's something to look at. */

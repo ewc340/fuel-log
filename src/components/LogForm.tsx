@@ -1,13 +1,17 @@
-import { useMemo, useState } from 'react';
-import { saveFillUp } from '../db';
+import { useEffect, useMemo, useState } from 'react';
+import { deleteFillUp, saveFillUp } from '../db';
+import { ConfirmButton } from './ConfirmButton';
 import type { FillUp, FillUpWithStats } from '../types';
 import { fixed, int, nowLocal, usd } from '../format';
 import { Combo, type ComboOption } from './Combo';
+import { Field } from './Field';
 
 interface Props { all: FillUpWithStats[]; editing?: FillUp; onDone: () => void }
 
 const s = (n?: number) => (n == null ? '' : String(n));
 const n = (v: string) => (v.trim() === '' ? undefined : Number(v));
+const whenLabel = (d: string) =>
+  new Date(d).toLocaleString('en-US', { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 
 export function LogForm({ all, editing, onDone }: Props) {
   const last = all.length ? all[all.length - 1] : undefined;
@@ -26,12 +30,19 @@ export function LogForm({ all, editing, onDone }: Props) {
     dteAfter: s(editing?.dteAfter),
     notes: editing?.notes ?? '',
   }));
-  // Total is auto-calculated until the user types into it themselves.
+  // New entries are timestamped "now" (at the moment you save) unless you pick another time.
+  const [customDate, setCustomDate] = useState(!!editing);
+  const [, tick] = useState(0);
+  useEffect(() => {
+    if (customDate) return;
+    const t = setInterval(() => tick((x) => x + 1), 30_000);
+    return () => clearInterval(t);
+  }, [customDate]);
+  // Total is calculated until you type into it yourself.
   const [totalTouched, setTotalTouched] = useState(!!editing);
   const [error, setError] = useState('');
 
-  const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
-    const v = e.target.type === 'checkbox' ? (e.target as HTMLInputElement).checked : e.target.value;
+  const setField = (k: keyof typeof f, v: string | boolean) =>
     setF((p) => {
       const next = { ...p, [k]: v };
       if (!totalTouched && (k === 'gallons' || k === 'price')) {
@@ -40,9 +51,8 @@ export function LogForm({ all, editing, onDone }: Props) {
       }
       return next;
     });
-  };
-
-  const setVal = (k: 'station' | 'city') => (v: string) => setF((p) => ({ ...p, [k]: v }));
+  const on = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
+    setField(k, e.target.type === 'checkbox' ? (e.target as HTMLInputElement).checked : e.target.value);
 
   // Past station + city pairs, most-used first (ties: most recent first).
   const places = useMemo(() => {
@@ -67,26 +77,26 @@ export function LogForm({ all, editing, onDone }: Props) {
       .map((p) => ({ key: p.city!, value: p.city! }));
   }, [places, f.station]);
   const pickPlace = (station: string, city?: string) => setF((p) => ({ ...p, station, city: city ?? p.city }));
+
+  const before = editing ? all.filter((r) => r.odometer < editing.odometer).pop() : last;
   const atStation = [...all].reverse().find((r) => f.station && r.station?.toLowerCase() === f.station.trim().toLowerCase());
-  const lastPrice = atStation ?? last;
+  const priceRef = atStation ?? last;
   const lastMpg = [...all].reverse().find((r) => r.mpgDisplayed != null);
-  const prevForPreview = editing ? all.filter((r) => r.odometer < editing.odometer).pop() : last;
-  const miles = n(f.odometer) != null && prevForPreview ? n(f.odometer)! - prevForPreview.odometer : undefined;
+  const miles = n(f.odometer) != null && before ? n(f.odometer)! - before.odometer : undefined;
   const estMpg = miles && miles > 0 && Number(f.gallons) ? miles / Number(f.gallons) : undefined;
 
   async function save(e: React.FormEvent) {
     e.preventDefault();
-    const g = n(f.gallons), pr = n(f.price), t = n(f.total), odo = n(f.odometer);
-    let gallons = g, price = pr, total = t;
+    const odo = n(f.odometer);
+    let gallons = n(f.gallons), price = n(f.price), total = n(f.total);
     if (price == null && gallons && total != null) price = +(total / gallons).toFixed(3);
     if (gallons == null && price && total != null) gallons = +(total / price).toFixed(3);
     if (total == null && gallons != null && price != null) total = +(gallons * price).toFixed(2);
-    if (!f.date || odo == null || gallons == null || price == null || total == null) {
-      setError('Date, odometer, and two of gallons / price / total are required.');
-      return;
-    }
+    if (odo == null) return setError('Enter the odometer reading.');
+    if (gallons == null || price == null || total == null) return setError('Enter two of gallons, price per gallon and total.');
     const row: FillUp = {
-      date: f.date, odometer: odo, gallons, pricePerGallon: price, totalCost: total,
+      date: customDate ? f.date : nowLocal(),
+      odometer: odo, gallons, pricePerGallon: price, totalCost: total,
       station: f.station.trim() || undefined, city: f.city.trim() || undefined,
       fullTank: f.fullTank, fromEmpty: f.fromEmpty,
       mpgDisplayed: n(f.mpg), dteBefore: n(f.dteBefore), dteAfter: n(f.dteAfter),
@@ -97,49 +107,113 @@ export function LogForm({ all, editing, onDone }: Props) {
     onDone();
   }
 
+  const hasDashExtras = !!(editing?.mpgDisplayed ?? editing?.dteBefore ?? editing?.dteAfter ?? editing?.notes);
+
   return (
-    <form className="card form" onSubmit={save}>
-      <h2>{editing ? 'Edit fill-up' : 'Log a fill-up'}</h2>
-      <fieldset>
-        <legend>At the pump</legend>
-        <label className="wide">Date &amp; time<input type="datetime-local" value={f.date} id="date" onChange={set('date')} required /></label>
+    <form className="card log" onSubmit={save} noValidate>
+      <div className="log-head">
+        <h2>{editing ? 'Edit fill-up' : 'Log a fill-up'}</h2>
+        {customDate ? (
+          <div className="when-edit">
+            <input id="date" type="datetime-local" aria-label="Date and time" value={f.date} onChange={on('date')} />
+            {!editing && <button type="button" className="link" onClick={() => setCustomDate(false)}>Use now</button>}
+          </div>
+        ) : (
+          <div className="when">
+            <span className="when-dot" aria-hidden="true" />
+            <span><strong>Now</strong> · {whenLabel(nowLocal())}</span>
+            <button type="button" className="link" onClick={() => { setField('date', nowLocal()); setCustomDate(true); }}>Change</button>
+          </div>
+        )}
+      </div>
+
+      <section className="block">
+        <h3 className="block-title">Station</h3>
         {places.length > 0 && (
-          <div className="wide chips" role="group" aria-label="Your usual stations">
+          <div className="chips" role="group" aria-label="Your usual stations">
             {places.slice(0, 4).map((p) => {
-              const on = f.station.toLowerCase() === p.station.toLowerCase() && (f.city ?? '').toLowerCase() === (p.city ?? '').toLowerCase();
+              const sel = f.station.toLowerCase() === p.station.toLowerCase() && f.city.toLowerCase() === (p.city ?? '').toLowerCase();
               return (
-                <button type="button" key={`${p.station}|${p.city}`} className={on ? 'chip on' : 'chip'} aria-pressed={on} onClick={() => pickPlace(p.station, p.city)}>
-                  {p.station}{p.city && <span className="muted"> · {p.city}</span>}
+                <button type="button" key={`${p.station}|${p.city}`} className={sel ? 'chip on' : 'chip'} aria-pressed={sel} onClick={() => pickPlace(p.station, p.city)}>
+                  {p.station}{p.city && <span className="chip-sub"> · {p.city}</span>}
                 </button>
               );
             })}
           </div>
         )}
-        <Combo id="station" label="Station" value={f.station} onChange={setVal('station')} options={stationOptions} onPick={(o) => pickPlace(o.value, o.sub)} placeholder="Costco" />
-        <Combo id="city" label="City" value={f.city} onChange={setVal('city')} options={cityOptions} placeholder="City" />
-        <label>Odometer<input inputMode="numeric" value={f.odometer} id="odometer" onChange={set('odometer')} placeholder={last ? `> ${int(last.odometer)}` : 'mi'} required /></label>
-        <label>Gallons<input inputMode="decimal" value={f.gallons} id="gallons" onChange={set('gallons')} placeholder="11.3" /></label>
-        <label>Price / gal<input inputMode="decimal" value={f.price} id="price" onChange={set('price')} placeholder={lastPrice ? String(lastPrice.pricePerGallon) : '4.859'} />{lastPrice && <span className="field-hint">last {usd(lastPrice.pricePerGallon, 3)}{atStation ? ` at ${atStation.station}` : ''}</span>}</label>
-        <label>Total $<input id="total" inputMode="decimal" value={f.total} onChange={(e) => { setTotalTouched(true); set('total')(e); }} placeholder="auto" /></label>
-        <label className="check"><input id="full-tank" type="checkbox" checked={f.fullTank} onChange={set('fullTank')} /> Filled to full</label>
-        <label className="check"><input id="from-empty" type="checkbox" checked={f.fromEmpty} onChange={set('fromEmpty')} /> Added from empty</label>
-      </fieldset>
-      <fieldset>
-        <legend>From the dashboard <span className="muted">(optional)</span></legend>
-        <label>MPG shown<input inputMode="decimal" value={f.mpg} id="mpg" onChange={set('mpg')} placeholder={lastMpg ? String(lastMpg.mpgDisplayed) : '40.7'} /></label>
-        <label>Range before<input inputMode="numeric" value={f.dteBefore} id="dte-before" onChange={set('dteBefore')} placeholder="mi" /></label>
-        <label>Range after<input inputMode="numeric" value={f.dteAfter} id="dte-after" onChange={set('dteAfter')} placeholder="mi" /></label>
-        <label className="wide">Notes<textarea rows={2} value={f.notes} id="notes" onChange={set('notes')} /></label>
-      </fieldset>
-      {miles != null && (
-        <p className="hint">
-          {miles > 0 ? <>{int(miles)} mi since last fill-up{estMpg && f.fullTank ? <> · ≈ <strong>{fixed(estMpg)} MPG</strong></> : null}</> : <>Odometer is not above the previous fill-up ({int(prevForPreview!.odometer)}).</>}
-        </p>
-      )}
+        <div className="two">
+          <Combo id="station" label="Name" value={f.station} onChange={(v) => setField('station', v)} options={stationOptions} onPick={(o) => pickPlace(o.value, o.sub)} />
+          <Combo id="city" label="City" value={f.city} onChange={(v) => setField('city', v)} options={cityOptions} />
+        </div>
+      </section>
+
+      <section className="pump" aria-label="Pump readout">
+        <div className="pump-total">
+          <label htmlFor="total">Total sale {!totalTouched && f.total && <span className="pump-tag">auto</span>}</label>
+          <div className="pump-input big">
+            <span aria-hidden="true">$</span>
+            <input id="total" inputMode="decimal" autoComplete="off" value={f.total} onChange={(e) => { setTotalTouched(true); on('total')(e); }} />
+          </div>
+        </div>
+        <div className="pump-pair">
+          <div>
+            <label htmlFor="gallons">Gallons</label>
+            <div className="pump-input"><input id="gallons" inputMode="decimal" autoComplete="off" value={f.gallons} onChange={on('gallons')} /></div>
+          </div>
+          <div>
+            <label htmlFor="price">Price / gal</label>
+            <div className="pump-input"><span aria-hidden="true">$</span><input id="price" inputMode="decimal" autoComplete="off" value={f.price} onChange={on('price')} /></div>
+          </div>
+        </div>
+        {priceRef && !f.price && (
+          <button type="button" className="pump-hint" onClick={() => setField('price', String(priceRef.pricePerGallon))}>
+            Use {usd(priceRef.pricePerGallon, 3)} · last price{atStation ? ` at ${atStation.station}` : ''}
+          </button>
+        )}
+      </section>
+
+      <section className="block">
+        <h3 className="block-title">Car</h3>
+        <Field
+          id="odometer" label="Odometer" suffix="mi"
+          hint={miles != null
+            ? (miles > 0
+              ? <><strong>{int(miles)} mi</strong> since last fill-up{estMpg && f.fullTank ? <> · about <strong>{fixed(estMpg)} MPG</strong></> : null}</>
+              : <span className="warn-text">Lower than the last fill-up ({int(before!.odometer)} mi). Check for a typo.</span>)
+            : before ? <>Last: {int(before.odometer)} mi</> : undefined}
+        >
+          <input id="odometer" inputMode="numeric" autoComplete="off" value={f.odometer} onChange={on('odometer')} />
+        </Field>
+        <div className="toggles">
+          <label className="switch"><input id="full-tank" type="checkbox" checked={f.fullTank} onChange={on('fullTank')} /><span className="track" aria-hidden="true" /><span>Filled to full</span></label>
+          <label className="switch"><input id="from-empty" type="checkbox" checked={f.fromEmpty} onChange={on('fromEmpty')} /><span className="track" aria-hidden="true" /><span>Added from empty</span></label>
+        </div>
+      </section>
+
+      <details className="block more" open={hasDashExtras}>
+        <summary><h3 className="block-title">Dashboard readings &amp; notes</h3><span className="muted small">Optional</span></summary>
+        <div className="three">
+          <Field id="mpg" label="MPG shown" hint={lastMpg ? `Last: ${lastMpg.mpgDisplayed}` : undefined}>
+            <input id="mpg" inputMode="decimal" autoComplete="off" value={f.mpg} onChange={on('mpg')} />
+          </Field>
+          <Field id="dte-before" label="Range before" suffix="mi">
+            <input id="dte-before" inputMode="numeric" autoComplete="off" value={f.dteBefore} onChange={on('dteBefore')} />
+          </Field>
+          <Field id="dte-after" label="Range after" suffix="mi">
+            <input id="dte-after" inputMode="numeric" autoComplete="off" value={f.dteAfter} onChange={on('dteAfter')} />
+          </Field>
+        </div>
+        <Field id="notes" label="Notes">
+          <textarea id="notes" rows={2} value={f.notes} onChange={on('notes')} />
+        </Field>
+      </details>
+
       {error && <p className="error" role="alert">{error}</p>}
       <div className="actions">
+        {editing && <ConfirmButton className="ghost danger" label="Delete" question="Delete this fill-up?" onConfirm={async () => { await deleteFillUp(editing.id!); onDone(); }} />}
+        <span className="spacer" />
         {editing && <button type="button" className="ghost" onClick={onDone}>Cancel</button>}
-        <button type="submit" className="primary">{editing ? 'Save changes' : 'Save fill-up'}</button>
+        <button type="submit" className="primary wide-btn">{editing ? 'Save changes' : 'Save fill-up'}</button>
       </div>
     </form>
   );

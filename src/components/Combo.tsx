@@ -33,8 +33,9 @@ export function Combo({ id, label, value, onChange, onPick, options, placeholder
   };
 
   return (
-    <label className="combo" htmlFor={id}>
-      {label}
+    <div className="field combo">
+      <label htmlFor={id}>{label}</label>
+      <div className="input-wrap">
       <input
         id={id}
         role="combobox"
@@ -61,6 +62,7 @@ export function Combo({ id, label, value, onChange, onPick, options, placeholder
           else if (e.key === 'Escape') setOpen(false);
         }}
       />
+      </div>
       {show && (
         <ul className="combo-list" id={listId} role="listbox">
           {matches.map((o, i) => (
@@ -78,6 +80,6 @@ export function Combo({ id, label, value, onChange, onPick, options, placeholder
           ))}
         </ul>
       )}
-    </label>
+    </div>
   );
 }
