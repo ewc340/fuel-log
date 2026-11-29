@@ -1,0 +1,30 @@
+import { defineConfig } from 'vite';
+import react from '@vitejs/plugin-react';
+import { VitePWA } from 'vite-plugin-pwa';
+import { viteSingleFile } from 'vite-plugin-singlefile';
+
+// `vite build --mode artifact` produces one self-contained HTML file for a hosted preview link.
+export default defineConfig(({ mode }) => ({
+  plugins:
+    mode === 'artifact'
+      ? [react(), viteSingleFile()]
+      : [
+          react(),
+          VitePWA({
+            registerType: 'autoUpdate',
+            includeAssets: ['icon.svg'],
+            manifest: {
+              name: 'Fuel Log',
+              short_name: 'Fuel Log',
+              description: 'Track fill-ups, fuel economy and spend.',
+              theme_color: '#1757ac',
+              background_color: '#f7f7f5',
+              display: 'standalone',
+              start_url: '/',
+              icons: [{ src: 'icon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any maskable' }],
+            },
+          }),
+        ],
+  build: mode === 'artifact' ? { outDir: 'dist-artifact', assetsInlineLimit: 1_000_000 } : undefined,
+  test: { environment: 'node' },
+}) as any);
