@@ -76,7 +76,8 @@ export function StationsSheet({ places, onClose }: { places: PlaceInfo[]; onClos
           <button ref={closeRef} type="button" className="link" onClick={onClose}>Done</button>
         </div>
         <p className="muted small">
-          Pinned stations always show as quick picks. Hidden ones stop being suggested; their past fill-ups stay in your history.
+          Pin the stations you want as quick picks. With nothing pinned, the app suggests the ones you've used most lately.
+          Hidden stations aren't suggested at all; their past fill-ups stay in your history.
         </p>
 
         <form className="add-place" onSubmit={add}>

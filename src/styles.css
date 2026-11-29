@@ -368,6 +368,7 @@ details.more[open] summary { margin-bottom: 12px; }
 /* ---------- Stations sheet ---------- */
 .block-title-row { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
 .block-title-row .link { padding: 0; }
+.chips-note { flex-basis: 100%; margin: 0; font-size: 0.78rem; color: var(--text-2); }
 .chip-pin { color: var(--accent); margin-right: 5px; font-weight: 800; }
 .sheet-backdrop {
   position: fixed; inset: 0; z-index: 40; display: flex; align-items: flex-end; justify-content: center;

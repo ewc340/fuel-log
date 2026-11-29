@@ -91,7 +91,7 @@ export function LogForm({ all, editing, onDone }: Props) {
   const on = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
     setField(k, e.target.type === 'checkbox' ? (e.target as HTMLInputElement).checked : e.target.value);
 
-  const { all: placeList, visible, quick } = usePlaces(all);
+  const { all: placeList, visible, quick, suggesting } = usePlaces(all);
   const [managing, setManaging] = useState(false);
   const stationOptions: ComboOption[] = visible.map((p) => ({ key: p.uid, value: p.station, sub: p.city }));
   const cityOptions: ComboOption[] = useMemo(() => {
@@ -165,15 +165,16 @@ export function LogForm({ all, editing, onDone }: Props) {
           <button type="button" className="link small" onClick={() => setManaging(true)}>Edit stations</button>
         </div>
         {quick.length > 0 && (
-          <div className="chips" role="group" aria-label="Your usual stations">
+          <div className="chips" role="group" aria-label={suggesting ? 'Suggested stations' : 'Pinned stations'}>
             {quick.map((p) => {
               const sel = f.station.toLowerCase() === p.station.toLowerCase() && f.city.toLowerCase() === (p.city ?? '').toLowerCase();
               return (
                 <button type="button" key={p.uid} className={sel ? 'chip on' : 'chip'} aria-pressed={sel} onClick={() => pickPlace(p.station, p.city)}>
-                  {p.pinned && <span className="chip-pin" aria-label="Pinned">•</span>}{p.station}{p.city && <span className="chip-sub"> · {p.city}</span>}
+                  {p.station}{p.city && <span className="chip-sub"> · {p.city}</span>}
                 </button>
               );
             })}
+            {suggesting && <p className="chips-note">Suggested from your recent fill-ups. Pin your regulars in Edit stations.</p>}
           </div>
         )}
         <div className="two">
