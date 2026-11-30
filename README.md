@@ -1,103 +1,114 @@
 # Fuel Log
 
-A local-first fill-up tracker that replaces the Obsidian-note-per-fill-up workflow.
-One codebase runs as a **web app** and installs to a phone's home screen as a **PWA**
-(offline, full-screen, no app store).
+An offline-first fuel tracker for logging fill-ups at the pump and analyzing fuel economy, price and spend over time. It is a React web app that installs to a phone's home screen as a PWA, syncing across devices through a Cloudflare Worker + D1 behind Google sign-in.
 
-```bash
-npm install
-npm run dev        # http://localhost:5173
-npm test           # importer + metrics unit tests
-npm run build      # static site in dist/ — host anywhere (Netlify, Vercel, Cloudflare Pages, GitHub Pages)
-npm run build:preview  # single self-contained HTML file in dist-artifact/ (no service worker), for a shareable preview
-```
+**Stack:** React 18 · TypeScript · Vite (PWA) · Dexie/IndexedDB · Recharts · Cloudflare Workers + D1 + Access · GitHub Actions · Vitest
 
-## Deployment (Cloudflare)
+## Features
 
-One Cloudflare Worker serves the app and a small sync API; data lives in a D1 database; Cloudflare Access puts a
-login in front of everything. Pushing to `main` runs `.github/workflows/deploy.yml`:
-tests → build (with sync on) → find or create the D1 database → apply migrations → `wrangler deploy`.
-Pull requests and other branches only run tests and builds (`ci.yml`).
-
-```
-phone / laptop ──► Cloudflare Access (login) ──► Worker ──► static app (dist/)
-   IndexedDB  ◄──── POST /api/sync (push dirty rows, pull newer) ────► D1: records table
-```
-
-**Sync model.** The app always reads and writes IndexedDB first, so it works offline. Changed rows are marked dirty and
-pushed to `/api/sync`, which also returns everything newer than the device's last sync. Each record has a stable `uid`;
-conflicts resolve by last write (`updatedAt`); deletes are tombstones so they reach other devices. The server stores
-records in a generic `records(user_id, collection, uid, data, …)` table (`worker/migrations`), so the same Worker
-pattern can back other apps. Sample data never syncs.
-
-**Login.** The Worker verifies the Cloudflare Access JWT (`Cf-Access-Jwt-Assertion`) against `ACCESS_TEAM_DOMAIN` and
-`ACCESS_AUD` in `wrangler.toml` and uses the email as the user id. If those aren't set, the API refuses requests.
-
-**One-time setup**
-1. GitHub secrets: `CLOUDFLARE_API_TOKEN` (template *Edit Cloudflare Workers* + *Account → D1 → Edit*) and `CLOUDFLARE_ACCOUNT_ID`.
-2. Merge to `main`; the workflow creates the database and deploys to `https://fuel-log.<subdomain>.workers.dev`.
-3. Worker → Settings → Domains & Routes → workers.dev → enable Cloudflare Access; allow your email.
-4. Put the team domain and the application's AUD tag in `wrangler.toml` `[vars]` and push.
-
-**Local development with sync:** create `.dev.vars` containing `DEV_USER_EMAIL=you@example.com`, then `npm run dev:worker`
-(serves on http://localhost:8787 with a local D1). `npm run dev` runs the app alone, without sync.
-
-## What it does today (v0.1)
-
-| Screen | What's there |
-|---|---|
-| **Log** | Mobile-first form with one-tap buttons for your usual stations and a dropdown of past stations/cities as you type: date/time (defaults to now), odometer, gallons, price, total (auto-calculated, or type the total and it derives price), station with autocomplete (city auto-fills from your last visit), *filled to full* / *added from empty*, optional dashboard readings (MPG shown, range before/after). Live "412 mi since last fill-up · ≈ 40.3 MPG" preview. |
-| **Dashboard** | Date range (3M / 6M / 1Y / YTD / All) scopes everything. Tiles: spend, miles, tank-to-tank MPG (and how far your dash MPG reads high/low), cost per mile. Charts: calculated vs. dashboard MPG, price per gallon, monthly spend, miles per month. Station table (visits, avg $/gal, spend). Range-estimate accuracy. |
-| **History** | Every fill-up with derived miles and MPG; edit and delete. Flags odometer typos. |
-| **Import** | Backfill from **CSV** or straight from your **Obsidian .md notes** (multi-select the whole folder). Preview with per-row errors before committing; duplicates (same date + odometer) skipped. CSV template, CSV export/backup, sample data. |
-
-## Data model
-
-Your Obsidian fields map 1:1, plus one new field:
-
-| Obsidian | App field | Notes |
-|---|---|---|
-| `date_gas_added` | `date` | local `YYYY-MM-DDTHH:mm` |
-| `mileage` | `odometer` | |
-| `gallons`, `price_per_gallon`, `total_cost` | same | any two derive the third |
-| `gas_station`, `gas_station_city` | `station`, `city` | |
-| `added_from_empty` | `fromEmpty` | |
-| `mpg_before` | `mpgDisplayed` | the car's own reading |
-| `dte_before`, `dte_after` | `dteBefore`, `dteAfter` | |
-| — | **`fullTank`** (default true) | needed for correct MPG on partial fills |
-
-### How the numbers are derived (`src/metrics.ts`)
-- **Miles** = odometer minus the previous valid fill-up's odometer.
-- **MPG (tank-to-tank)** = miles since the last *full* fill ÷ gallons added since then. Partial fills roll into the next full one. This is the "true" MPG; the dashboard number is shown next to it so you can see the car's bias.
-- **Cost per mile** = spend ÷ miles over the selected range.
-- **Range accuracy** = (miles driven + range left at this fill) ÷ range promised after the previous fill.
-- An odometer lower than the previous one is flagged and left out instead of skewing everything.
+- **Logging, built around the pump.** Before pumping: odometer, the car's displayed MPG and range. At the pump: gallons, price per gallon, total. Any two of the three fill in the third. After: range now, filled to full. The time is stamped at save, with an override for backfills, and half-finished entries survive the app being closed.
+- **Stations:** one-tap quick picks (pinned, or suggested from recent visits), a filtered dropdown, and a manage sheet to pin, hide or add stations.
+- **Dashboard:** an MPG gauge (calculated vs. the car's own reading) with month-to-date spend, then KPIs and charts for MPG, price per gallon, monthly spend and miles, a per-station breakdown, and range-estimate accuracy over a selectable date range.
+- **History:** month-grouped list on phones, table on desktop; edit and delete.
+- **Data integrity:** odometer readings are checked against neighboring fill-ups by date, mismatched gallons × price totals are flagged, and partial fills roll into the next full tank so MPG stays honest.
+- **Import / export:** CSV, or Obsidian markdown notes with YAML frontmatter, with a per-row preview and duplicate detection; CSV export.
 
 ## Architecture
 
-- React + TypeScript + Vite; `vite-plugin-pwa` for install/offline.
-- **IndexedDB via Dexie**: data lives on the device first and works offline; synced through the Worker when deployed.
-- **Cloudflare Worker + D1** (`worker/`): static hosting, `/api/sync`, login via Cloudflare Access.
-- Recharts for charts; PapaParse for CSV.
-- Pure logic (`importers.ts`, `metrics.ts`) has no React or DB code, so it can be shared with a native app or a server.
+```
+ Phone / laptop (PWA)                         Cloudflare
+┌──────────────────────────┐   HTTPS   ┌───────────────────────────────────────┐
+│ React UI                 │           │ Access ── Google sign-in, issues JWT  │
+│   │                      │           │   │                                   │
+│ Dexie (IndexedDB)  ◄─────┼── sync ──►│ Worker ── serves static app (dist/)   │
+│   fillups, places, meta  │           │   │       POST /api/sync              │
+│ Service worker (offline) │           │ D1 (SQLite): records, counters        │
+└──────────────────────────┘           └───────────────────────────────────────┘
+```
 
-## Roadmap — fleshing out the idea
+- **Offline-first.** The UI reads and writes IndexedDB only; the network is never on the critical path.
+- **Sync** (`src/sync.ts` ↔ `worker/index.ts`). Changed rows are marked `dirty`. `POST /api/sync { collection, since, changes[] }` upserts pushed rows and returns every row with `version > since`.
+  - Each user has a counter that versions changes in commit order, inside a single D1 batch transaction.
+  - Conflicts resolve last-write-wins on `updatedAt`. Deletes are tombstones, so they propagate to other devices.
+  - Sync runs after local writes, on reconnect, on focus, and every 5 minutes.
+- **Generic backend.** The server stores opaque JSON records per `(user, collection, uid)`. Fill-ups and station preferences are two collections over the same endpoint, so the Worker can back other apps unchanged.
+- **Auth.** Cloudflare Access fronts the whole Worker. The Worker verifies the Access JWT (`Cf-Access-Jwt-Assertion`, checked against the team JWKS and app AUD) and uses the verified email as the user id. It fails closed when Access isn't configured.
+- **Pure logic is separated.** `metrics.ts`, `importers.ts` and `pump.ts` contain no React or storage code and are unit-tested directly.
 
-**Phase 2 — sync across phone & laptop** ✅ Cloudflare Worker + D1 + Access (see Deployment).
+## Data model
 
-**Phase 3 — faster logging at the pump**
-- Receipt photo → OCR/vision model to pre-fill gallons, price, total, and station.
-- Snap the dashboard/odometer → read mileage and range.
-- Geolocation → suggest the nearest station you've used before.
-- Home-screen shortcut straight to "Log".
+**`FillUp`** (`src/types.ts`; IndexedDB table `fillups`, synced collection `fillups`)
 
-**Phase 4 — smarter analytics**
-- Multiple vehicles (`vehicleId` on each row, plus a vehicle switcher).
-- Seasonal MPG comparison (same month, year over year), rolling 5-tank average.
-- Price vs. regional average (EIA weekly price API) — "you saved $X by buying at Costco".
-- Budget and forecast: projected monthly spend from your driving pace.
-- Maintenance reminders keyed off the odometer (oil change every N miles).
+| Field | Type | Notes |
+|---|---|---|
+| `uid` | string | stable id across devices |
+| `date` | `YYYY-MM-DDTHH:mm` | local time |
+| `odometer` | number? | optional for backfills |
+| `gallons`, `pricePerGallon`, `totalCost` | number | any two derive the third |
+| `station`, `city` | string? | |
+| `fullTank` | boolean | partial fills roll into the next full fill for MPG |
+| `fromEmpty` | boolean | tank was near empty |
+| `mpgDisplayed` | number? | the car's own MPG reading |
+| `dteBefore`, `dteAfter` | number? | distance-to-empty before / after |
+| `notes` | string? | |
+| `updatedAt`, `deleted`, `dirty` | — | sync bookkeeping (last-write-wins, tombstone, pending push) |
+| `sample` | boolean? | demo data, never synced |
 
-**Phase 5 — native app (only if the PWA falls short)**
-Wrap the same web build with **Capacitor** for App Store / Play Store (camera, widgets, notifications),
-or port the UI to React Native/Expo and reuse `metrics.ts` / `importers.ts` unchanged.
+**`Place`** (`places`): per station + city preference (`pinned`, `hidden`, `custom`), keyed by a hash of the normalized station + city so every device derives the same id.
+
+**Server** (`worker/migrations/0001_records.sql`): `records(user_id, collection, uid, data JSON, updated_at, deleted, version)` and `counters(user_id, v)`.
+
+### Derived metrics (`src/metrics.ts`)
+
+- **Miles:** odometer minus the previous fill-up with a valid reading. A reading that goes backwards is flagged and excluded.
+- **MPG (tank-to-tank):** miles since the last full fill ÷ gallons added since then, including partial and no-odometer fills in between.
+- **Cost per mile:** spend ÷ miles, with each stretch's cost including any fills that had no odometer reading.
+- **Range accuracy:** (miles driven + range left at this fill) ÷ range promised after the previous fill.
+
+## Project layout
+
+```
+src/
+  App.tsx              shell, tabs, routing (#dashboard, #log, #history, #import)
+  components/          Dashboard, Cluster (MPG gauge), LogForm, History, ImportView, StationsSheet, …
+  db.ts                Dexie schema + migrations, write helpers (soft delete, dirty flags)
+  sync.ts              sync engine and status
+  metrics.ts           derived stats         pump.ts       gallons/price/total auto-fill
+  importers.ts         CSV + Obsidian parsing places.ts    station suggestions/preferences
+worker/
+  index.ts             static assets, /api/sync, Access JWT verification
+  migrations/          D1 schema
+scripts/               resolve-d1 (CI), make-icons, make-artifact, obsidian_to_csv (branch)
+PRODUCT.md, DESIGN.md  product brief and design system
+```
+
+## Development
+
+```bash
+npm install
+npm run dev          # app only, no sync          → http://localhost:5173
+npm test             # unit tests (metrics, importers, auto-fill, DB migration)
+npm run dev:worker   # app + Worker + local D1    → http://localhost:8787
+                     # requires .dev.vars: DEV_USER_EMAIL=you@example.com
+```
+
+## Deployment
+
+GitHub Actions: `ci.yml` runs tests and builds on branches and PRs. `deploy.yml` runs on push to `main`:
+
+1. Test and build (with sync enabled).
+2. Find or create the D1 database (`scripts/resolve-d1.mjs`).
+3. Apply migrations.
+4. `wrangler deploy`.
+
+**One-time setup**
+- **Repository secrets:** `CLOUDFLARE_API_TOKEN` (Workers edit + D1 edit) and `CLOUDFLARE_ACCOUNT_ID`.
+- **Access:** enable Cloudflare Access on the Worker's hostname with Google as the identity provider and an email allow-list policy.
+- **Config:** put the Access team domain and the application AUD in `wrangler.toml` `[vars]`.
+
+## Future ideas
+
+- **Faster logging:** read the pump receipt or dashboard from a photo; suggest the nearest familiar station by location; a home-screen shortcut straight to Log.
+- **Analytics:** multiple vehicles, year-over-year seasonal MPG, rolling averages, comparison with regional prices (EIA), spend forecasts, odometer-based maintenance reminders.
+- **Accounts:** first-party sign-in (Google + email code via Better Auth on the Worker) to replace Access for open sign-ups.
+- **Platform:** custom domain; native wrappers (Capacitor) if the PWA falls short, reusing the logic modules as-is.
