@@ -22,6 +22,6 @@ ACCESS_TEAM_DOMAIN = "https://late-poetry-f120.cloudflareaccess.com"
 ACCESS_AUD = "23016e8ebab4ec06d02e392bef6a0fa9f568bc588793783c8bc4e3e38789add4"
 # In-app Sign in with Google. The client ID is public; GOOGLE_CLIENT_SECRET is a Worker secret
 # (Cloudflare dashboard → Workers & Pages → fuel-log → Settings → Variables and Secrets), never in this file.
-GOOGLE_CLIENT_ID = ""
+GOOGLE_CLIENT_ID = "1060925409627-m6u7vjfko81jln4jcp5lqjppcc154n0b.apps.googleusercontent.com"
 # Optional comma-separated allow-list; empty = any verified Google account can sign up.
 ALLOWED_EMAILS = ""
