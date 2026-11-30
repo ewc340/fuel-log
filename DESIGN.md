@@ -5,7 +5,7 @@ Fuel Log's visual system: a **night-drive instrument cluster**. Recorded from th
 ## Principles
 
 - The car's world lends **type, palette, density and one signature move** (the MPG gauge cluster). Navigation, buttons, inputs, tabs and tables stay ordinary web controls.
-- **Instruments stay dark in both themes**: the dashboard cluster and the pump readout are always the dark "dash"; everything else follows the system light/dark setting.
+- **The pump readout is the one always-dark instrument** (an LCD in daylight too). The dashboard cluster switches day/night with the theme, like a car's own cluster; everything else follows the system light/dark setting.
 - Built for the pump: one hand, daylight. Touch targets ≥ 44px (form fields 52px, primary actions 54px), body text 16–17px, high contrast.
 - Numbers are tabular everywhere they line up or change.
 
@@ -25,7 +25,7 @@ Dark (night) is the default; light (daylight) under `prefers-color-scheme: light
 | `--red` | `#ff5f4f` | `#c02f22` | redline only: warnings, typos, delete |
 | `--green` | `#4fd18b` | `#17774a` | good news only (synced, spending down) |
 
-Instrument tokens (`--dash-*`, same in both themes): bg `#090c10`, panel `#0f1319`, line `#252d38`, ink `#f1eee8` / `#8f99a8`, amber `#ffad1f`, cyan `#3cc3df`.
+Instrument tokens: `--dash-*` (pump readout, same in both themes): bg `#090c10`, panel `#0f1319`, line `#252d38`, ink `#f1eee8` / `#8f99a8`, amber `#ffad1f`, cyan `#3cc3df`. `--cl-*` (dashboard cluster): equal to `--dash-*` at night; by day white panel, line `#dfe3e9`, ink `#10141a` / `#4b5462`, needle/arc and spend `#b86a00`, dash tick `#0088a8`, green `#17774a` (all ≥ 4:1 on white).
 
 **Charts** (`src/theme.ts`, validated with the dataviz palette checker: lightness band, CVD separation, contrast): calculated series amber `#d98404` (dark) / `#b86a00` (light); dash series cyan `#169ab5` / `#0088a8`. Two series max; a legend always names them.
 
