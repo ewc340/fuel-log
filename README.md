@@ -2,6 +2,13 @@
 
 An offline-first fuel tracker for logging fill-ups at the pump and analyzing fuel economy, price and spend over time. It is a React web app that installs to a phone's home screen as a PWA, syncing across devices through a Cloudflare Worker + D1 behind Google sign-in.
 
+<p align="center">
+  <img src="docs/media/dashboard.gif" width="280" alt="Dashboard: MPG gauge sweeps to the period average, then scrolling through price, spend and mileage charts">
+  &nbsp;&nbsp;
+  <img src="docs/media/log-fill-up.gif" width="280" alt="Logging a fill-up: pick a station, enter dashboard readings, gallons and price fill in the total automatically, save to history">
+</p>
+<p align="center"><sub>Dashboard and logging a fill-up (sample data)</sub></p>
+
 **Stack:** React 18 · TypeScript · Vite (PWA) · Dexie/IndexedDB · Recharts · Cloudflare Workers + D1 + Access · GitHub Actions · Vitest
 
 ## Features
