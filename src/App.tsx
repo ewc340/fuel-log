@@ -25,6 +25,14 @@ const TABS: { id: Tab; label: string }[] = [
   { id: 'log', label: 'Log' },
   { id: 'import', label: 'Import' },
 ];
+const SIGNIN_ERRORS: Record<string, string> = {
+  cancelled: 'Sign-in was cancelled. You can try again any time.',
+  expired: 'That sign-in link expired. Please try signing in again.',
+  unverified: "That Google account's email isn't verified, so it can't be used to sign in.",
+  not_allowed: "That Google account isn't allowed to use this app.",
+  not_configured: "Sign-in isn't set up on this server yet.",
+  google_error: "Google sign-in didn't complete. Please try again.",
+};
 const Icon = ({ d, size = 22 }: { d: string; size?: number }) => (
   <svg viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d} /></svg>
 );
@@ -39,6 +47,11 @@ export default function App() {
   const all = useMemo(() => withStats(raw ?? []), [raw]);
   const sampleCount = useMemo(() => all.filter((r) => r.sample).length, [all]);
   const { state: accountState } = useAccount();
+  const [signinError] = useState(() => {
+    const reason = new URLSearchParams(location.search).get('signin');
+    if (reason) { try { history.replaceState(null, '', location.pathname + location.hash); } catch { /* sandboxed */ } }
+    return reason ? SIGNIN_ERRORS[reason] ?? SIGNIN_ERRORS.google_error : undefined;
+  });
   const guest = accountState === 'guest';
 
   const go = (t: Tab) => {
@@ -65,6 +78,7 @@ export default function App() {
       </header>
       <main id="main" tabIndex={-1}>
         {memoryOnly && <div className="notice">This browser is blocking storage, so entries last only until you close the page.</div>}
+        {signinError && <div className="notice warn" role="alert">{signinError}</div>}
         {guest && !editing && (
           <div className="notice guest">
             <span>You're looking at <strong>sample data</strong>. Sign in to log your own fill-ups and sync them across devices.</span>

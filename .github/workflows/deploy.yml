@@ -24,6 +24,13 @@ jobs:
             exit 1
           fi
       - uses: actions/checkout@v4
+      - name: Check for committed secrets
+        run: |
+          # Google OAuth client secrets start with GOCSPX-; also catch private keys and service-account files.
+          if git grep -nIE 'GOCSPX-[A-Za-z0-9_-]{10,}|-----BEGIN [A-Z ]*PRIVATE KEY-----|"private_key"[[:space:]]*:' -- . ':!package-lock.json'; then
+            echo "::error::A secret appears to be committed. Remove it, rotate it, and store it as a Worker or GitHub secret instead."
+            exit 1
+          fi
       - uses: actions/setup-node@v4
         with:
           node-version: 22

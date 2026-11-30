@@ -28,7 +28,7 @@ function download(name: string, text: string, type: string) {
 }
 
 export function ImportView({ count }: { count: number }) {
-  const { state: account, email } = useAccount();
+  const { state: account, email, name } = useAccount();
   const guest = account === 'guest';
   const [unsynced, setUnsynced] = useState<number | null>(null);
   const [parsed, setParsed] = useState<ParsedRow[] | null>(null);
@@ -120,7 +120,7 @@ export function ImportView({ count }: { count: number }) {
       {account === 'signed-in' && (
         <div className="card">
           <h2>Account</h2>
-          <p className="muted">Signed in{email ? <> as <strong>{email}</strong></> : ''}. Your fill-ups are stored in your account and sync to any device you sign in on.</p>
+          <p className="muted">Signed in{email ? <> as <strong>{name ? `${name} (${email})` : email}</strong></> : ''}. Your fill-ups are stored in your account and sync to any device you sign in on.</p>
           <div className="actions left wrap">
             {unsynced === null ? (
               <button className="ghost" onClick={async () => setUnsynced(await pendingChanges())}>Sign out</button>

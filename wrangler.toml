@@ -20,3 +20,8 @@ migrations_dir = "worker/migrations"
 # From Zero Trust → Access → Applications → fuel-log. Not secrets: the Worker verifies login tokens against them.
 ACCESS_TEAM_DOMAIN = "https://late-poetry-f120.cloudflareaccess.com"
 ACCESS_AUD = "23016e8ebab4ec06d02e392bef6a0fa9f568bc588793783c8bc4e3e38789add4"
+# In-app Sign in with Google. The client ID is public; GOOGLE_CLIENT_SECRET is a Worker secret
+# (Cloudflare dashboard → Workers & Pages → fuel-log → Settings → Variables and Secrets), never in this file.
+GOOGLE_CLIENT_ID = ""
+# Optional comma-separated allow-list; empty = any verified Google account can sign up.
+ALLOWED_EMAILS = ""

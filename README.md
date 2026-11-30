@@ -41,7 +41,7 @@ An offline-first fuel tracker for logging fill-ups at the pump and analyzing fue
   - Conflicts resolve last-write-wins on `updatedAt`. Deletes are tombstones, so they propagate to other devices.
   - Sync runs after local writes, on reconnect, on focus, and every 5 minutes.
 - **Generic backend.** The server stores opaque JSON records per `(user, collection, uid)`. Fill-ups and station preferences are two collections over the same endpoint, so the Worker can back other apps unchanged.
-- **Auth.** Cloudflare Access (Google) guards `/api/*`; the app shell is public so guests can try it with sample data (`src/account.ts`: local / guest / signed-in). The Worker verifies the Access JWT (`Cf-Access-Jwt-Assertion`, checked against the team JWKS and app AUD) and uses the verified email as the user id. It fails closed when Access isn't configured.
+- **Auth.** In-app Sign in with Google (`worker/auth.ts`): OpenID Connect authorization-code flow with PKCE, Google ID token verified against Google's JWKS (verified email required), then an HttpOnly, Secure, SameSite=Lax session cookie. Sessions live in D1 as SHA-256 hashes, slide to 60 days, and are deleted on sign-out; state-changing requests must be same-origin. The app shell is public so guests can try it with sample data (`src/account.ts`: local / guest / signed-in). The Worker verifies the Access JWT (`Cf-Access-Jwt-Assertion`, checked against the team JWKS and app AUD) and uses the verified email as the user id. It fails closed when Access isn't configured.
 - **Pure logic is separated.** `metrics.ts`, `importers.ts` and `pump.ts` contain no React or storage code and are unit-tested directly.
 
 ## Data model
@@ -65,7 +65,7 @@ An offline-first fuel tracker for logging fill-ups at the pump and analyzing fue
 
 **`Place`** (`places`): per station + city preference (`pinned`, `hidden`, `custom`), keyed by a hash of the normalized station + city so every device derives the same id.
 
-**Server** (`worker/migrations/0001_records.sql`): `records(user_id, collection, uid, data JSON, updated_at, deleted, version)` and `counters(user_id, v)`.
+**Server** (`worker/migrations/`): `records(user_id, collection, uid, data JSON, updated_at, deleted, version)`, `counters(user_id, v)` and `sessions(id_hash, email, name, created_at, expires_at)`.
 
 ### Derived metrics (`src/metrics.ts`)
 
@@ -98,7 +98,7 @@ npm install
 npm run dev          # app only, no sync          → http://localhost:5173
 npm test             # unit tests (metrics, importers, auto-fill, DB migration)
 npm run dev:worker   # app + Worker + local D1    → http://localhost:8787
-                     # requires .dev.vars: DEV_USER_EMAIL=you@example.com
+                     # .dev.vars: DEV_USER_EMAIL=you@example.com (no Google), or GOOGLE_CLIENT_SECRET=…
 ```
 
 ## Deployment
@@ -112,8 +112,7 @@ GitHub Actions: `ci.yml` runs tests and builds on branches and PRs. `deploy.yml`
 
 **One-time setup**
 - **Repository secrets:** `CLOUDFLARE_API_TOKEN` (Workers edit + D1 edit) and `CLOUDFLARE_ACCOUNT_ID`.
-- **Access:** enable Cloudflare Access on the Worker's hostname with Google as the identity provider and an email allow-list policy.
-- **Config:** put the Access team domain and the application AUD in `wrangler.toml` `[vars]`.
+- **Google sign-in:** a Google OAuth client (web) with redirect URI `https://<app-host>/api/auth/callback`. Put its client ID in `wrangler.toml` (`GOOGLE_CLIENT_ID`, public) and its secret as a Worker secret `GOOGLE_CLIENT_SECRET` (never in the repo; CI fails if one is committed). Optional `ALLOWED_EMAILS` restricts sign-up.
 
 ## Future ideas
 

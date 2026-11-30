@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { syncNow, useSyncStatus } from '../sync';
-import { openSignIn, useAccount } from '../account';
+import { openSignIn, signIn, useAccount } from '../account';
 
 function ago(t: number) {
   const s = Math.round((Date.now() - t) / 1000);
@@ -18,8 +18,7 @@ export function SyncBadge() {
   if (account === 'guest') return <button type="button" className="sync signin-btn" onClick={openSignIn}>Sign in</button>;
   if (s.state === 'off' || account === 'checking') return null;
   if (s.state === 'signed-out') {
-    // /api/login goes through the Access login, then back to the app.
-    return <a className="sync bad" href="/api/login">Sign in to sync</a>;
+    return <button type="button" className="sync bad" onClick={signIn}>Sign in to sync</button>;
   }
   const label = {
     syncing: 'Syncing…',

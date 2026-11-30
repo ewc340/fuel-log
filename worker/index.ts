@@ -1,6 +1,7 @@
 import { createRemoteJWKSet, jwtVerify } from 'jose';
+import { authConfigured, finishGoogle, logout, sessionUser, startGoogle, type AuthEnv } from './auth';
 
-export interface Env {
+export interface Env extends AuthEnv {
   DB: D1Database;
   ASSETS: Fetcher;
   /** e.g. https://yourteam.cloudflareaccess.com */
@@ -22,24 +23,37 @@ const json = (body: unknown, status = 200) =>
 
 let jwks: ReturnType<typeof createRemoteJWKSet> | undefined;
 
-/** Who is calling? Verifies the Cloudflare Access JWT; fails closed when Access isn't configured. */
-async function identify(req: Request, env: Env): Promise<string | Response> {
-  if (!env.ACCESS_TEAM_DOMAIN || !env.ACCESS_AUD) {
-    if (env.DEV_USER_EMAIL) return env.DEV_USER_EMAIL;
+interface User { email: string; name?: string; renew?: string }
+
+/**
+ * Who is calling? In order: an in-app session cookie (Sign in with Google), then a Cloudflare Access
+ * JWT (kept while Access is being retired), then the local-dev user. Fails closed otherwise.
+ */
+async function identify(req: Request, env: Env): Promise<User | Response> {
+  const session = await sessionUser(req, env);
+  if (session) return session;
+
+  const token = req.headers.get('cf-access-jwt-assertion');
+  if (token && env.ACCESS_TEAM_DOMAIN && env.ACCESS_AUD) {
+    const team = env.ACCESS_TEAM_DOMAIN.replace(/\/$/, '');
+    jwks ??= createRemoteJWKSet(new URL(`${team}/cdn-cgi/access/certs`));
+    try {
+      const { payload } = await jwtVerify(token, jwks, { issuer: team, audience: env.ACCESS_AUD });
+      if (typeof payload.email === 'string') return { email: payload.email.toLowerCase() };
+    } catch { /* fall through */ }
+  }
+  if (env.DEV_USER_EMAIL && !authConfigured(env) && !env.ACCESS_AUD) return { email: env.DEV_USER_EMAIL };
+  if (!authConfigured(env) && !(env.ACCESS_TEAM_DOMAIN && env.ACCESS_AUD)) {
     return json({ error: 'not_configured', message: 'Sign-in is not set up for this deployment yet.' }, 503);
   }
-  const token = req.headers.get('cf-access-jwt-assertion');
-  if (!token) return json({ error: 'unauthenticated' }, 401);
-  const team = env.ACCESS_TEAM_DOMAIN.replace(/\/$/, '');
-  jwks ??= createRemoteJWKSet(new URL(`${team}/cdn-cgi/access/certs`));
-  try {
-    const { payload } = await jwtVerify(token, jwks, { issuer: team, audience: env.ACCESS_AUD });
-    const email = typeof payload.email === 'string' ? payload.email.toLowerCase() : undefined;
-    return email ?? json({ error: 'unauthenticated' }, 401);
-  } catch {
-    return json({ error: 'unauthenticated' }, 401);
-  }
+  return json({ error: 'unauthenticated' }, 401);
 }
+
+/** State-changing requests must come from this app (blocks cross-site form/fetch tricks). */
+const sameOrigin = (req: Request, url: URL) => {
+  const origin = req.headers.get('origin');
+  return !origin || origin === url.origin;
+};
 
 interface Change { uid: string; data: unknown; updatedAt: number; deleted?: boolean }
 interface SyncBody { collection: string; since: number; changes: Change[] }
@@ -94,23 +108,32 @@ export default {
     const url = new URL(req.url);
     if (!url.pathname.startsWith('/api/')) return env.ASSETS.fetch(req);
 
-    const user = await identify(req, env);
-    if (user instanceof Response) return user;
-
-    if (url.pathname === '/api/me' && req.method === 'GET') return json({ email: user });
-    // Reached only after the Access login page; send the person back to the app.
+    // Sign-in routes work without a session.
+    if (url.pathname === '/api/auth/google' && req.method === 'GET') return startGoogle(req, env);
+    if (url.pathname === '/api/auth/callback' && req.method === 'GET') return finishGoogle(req, env);
+    if (url.pathname === '/api/auth/logout' && req.method === 'POST') {
+      return sameOrigin(req, url) ? logout(req, env) : json({ error: 'forbidden' }, 403);
+    }
+    // Older links: start sign-in (or, behind Access, just go back to the app).
     if (url.pathname === '/api/login' && req.method === 'GET') {
-      // Only a same-app screen like #log; anything else goes to the start screen.
       const to = url.searchParams.get('to') ?? '';
-      return Response.redirect(new URL('/' + (/^#[a-z-]+$/.test(to) ? to : ''), url).toString(), 302);
+      const target = authConfigured(env) ? `/api/auth/google?to=${encodeURIComponent(to)}` : '/' + (/^#[a-z-]+$/.test(to) ? to : '');
+      return Response.redirect(new URL(target, url).toString(), 302);
     }
 
+    const user = await identify(req, env);
+    if (user instanceof Response) return user;
+    const send = (res: Response) => { if (user.renew) res.headers.append('set-cookie', user.renew); return res; };
+
+    if (url.pathname === '/api/me' && req.method === 'GET') return send(json({ email: user.email, name: user.name }));
+
     if (url.pathname === '/api/sync' && req.method === 'POST') {
+      if (!sameOrigin(req, url)) return json({ error: 'forbidden' }, 403);
       let raw: unknown;
       try { raw = await req.json(); } catch { return json({ error: 'bad_request', message: 'invalid JSON' }, 400); }
       const body = parseBody(raw);
       if (typeof body === 'string') return json({ error: 'bad_request', message: body }, 400);
-      return json(await sync(user, body, env));
+      return send(json(await sync(user.email, body, env)));
     }
     return json({ error: 'not_found' }, 404);
   },
