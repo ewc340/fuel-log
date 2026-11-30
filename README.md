@@ -78,7 +78,7 @@ src/
 worker/
   index.ts             static assets, /api/sync, Access JWT verification
   migrations/          D1 schema
-scripts/               resolve-d1 (CI), make-icons, make-artifact, obsidian_to_csv (branch)
+scripts/               resolve-d1 (CI deploy), make-icons, make-artifact
 PRODUCT.md, DESIGN.md  product brief and design system
 ```
 
