@@ -99,7 +99,11 @@ export default {
 
     if (url.pathname === '/api/me' && req.method === 'GET') return json({ email: user });
     // Reached only after the Access login page; send the person back to the app.
-    if (url.pathname === '/api/login' && req.method === 'GET') return Response.redirect(new URL('/', url).toString(), 302);
+    if (url.pathname === '/api/login' && req.method === 'GET') {
+      // Only a same-app screen like #log; anything else goes to the start screen.
+      const to = url.searchParams.get('to') ?? '';
+      return Response.redirect(new URL('/' + (/^#[a-z-]+$/.test(to) ? to : ''), url).toString(), 302);
+    }
 
     if (url.pathname === '/api/sync' && req.method === 'POST') {
       let raw: unknown;

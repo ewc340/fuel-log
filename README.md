@@ -18,6 +18,8 @@ An offline-first fuel tracker for logging fill-ups at the pump and analyzing fue
 - **Dashboard:** an MPG gauge (calculated vs. the car's own reading) with month-to-date spend, then KPIs and charts for MPG, price per gallon, monthly spend and miles, a per-station breakdown, and range-estimate accuracy over a selectable date range.
 - **History:** month-grouped list on phones, table on desktop; edit and delete.
 - **Data integrity:** odometer readings are checked against neighboring fill-ups by date, mismatched gallons × price totals are flagged, and partial fills roll into the next full tank so MPG stays honest.
+- **Try before signing in:** visitors who aren't signed in explore the app with sample data; saving, editing or importing asks them to sign in with Google, and a half-typed fill-up survives the sign-in round trip.
+- **Plain-language explanations:** ⓘ buttons explain terms like tank-to-tank MPG, dash accuracy and range estimate.
 - **Import / export:** CSV, or Obsidian markdown notes with YAML frontmatter, with a per-row preview and duplicate detection; CSV export.
 
 ## Architecture
@@ -39,7 +41,7 @@ An offline-first fuel tracker for logging fill-ups at the pump and analyzing fue
   - Conflicts resolve last-write-wins on `updatedAt`. Deletes are tombstones, so they propagate to other devices.
   - Sync runs after local writes, on reconnect, on focus, and every 5 minutes.
 - **Generic backend.** The server stores opaque JSON records per `(user, collection, uid)`. Fill-ups and station preferences are two collections over the same endpoint, so the Worker can back other apps unchanged.
-- **Auth.** Cloudflare Access fronts the whole Worker. The Worker verifies the Access JWT (`Cf-Access-Jwt-Assertion`, checked against the team JWKS and app AUD) and uses the verified email as the user id. It fails closed when Access isn't configured.
+- **Auth.** Cloudflare Access (Google) guards `/api/*`; the app shell is public so guests can try it with sample data (`src/account.ts`: local / guest / signed-in). The Worker verifies the Access JWT (`Cf-Access-Jwt-Assertion`, checked against the team JWKS and app AUD) and uses the verified email as the user id. It fails closed when Access isn't configured.
 - **Pure logic is separated.** `metrics.ts`, `importers.ts` and `pump.ts` contain no React or storage code and are unit-tested directly.
 
 ## Data model

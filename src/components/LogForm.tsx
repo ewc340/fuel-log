@@ -5,6 +5,8 @@ import type { FillUp, FillUpWithStats } from '../types';
 import { fixed, int, nowLocal, usd } from '../format';
 import { Combo, type ComboOption } from './Combo';
 import { Field } from './Field';
+import { InfoTip } from './InfoTip';
+import { requireAccount } from '../account';
 import { fillThird, pumpMismatch, type PumpField } from '../pump';
 import { StationsSheet } from './StationsSheet';
 import { usePlaces } from '../places';
@@ -128,6 +130,7 @@ export function LogForm({ all, editing, onDone }: Props) {
 
   async function save(e: React.FormEvent) {
     e.preventDefault();
+    if (!requireAccount()) return; // guests: the draft is kept while they sign in
     const odo = n(f.odometer);
     let gallons = n(f.gallons), price = n(f.price), total = n(f.total);
     if (price == null && gallons && total != null) price = +(total / gallons).toFixed(3);
@@ -176,7 +179,7 @@ export function LogForm({ all, editing, onDone }: Props) {
       <section className="block">
         <div className="block-title-row">
           <h3 className="block-title">Station</h3>
-          <button type="button" className="link small" onClick={() => setManaging(true)}>Edit stations</button>
+          <button type="button" className="link small" onClick={() => { if (requireAccount()) setManaging(true); }}>Edit stations</button>
         </div>
         {quick.length > 0 && (
           <div className="chips" role="group" aria-label={suggesting ? 'Suggested stations' : 'Pinned stations'}>
@@ -212,20 +215,20 @@ export function LogForm({ all, editing, onDone }: Props) {
           <input id="odometer" inputMode="numeric" autoComplete="off" value={f.odometer} onChange={on('odometer')} />
         </Field>
         <div className="two gap-top">
-          <Field id="mpg" label="MPG shown" hint={!f.mpg && blankOk ? blankOk : lastMpg ? `${prevWord}: ${lastMpg.mpgDisplayed}` : undefined}>
+          <Field id="mpg" label="MPG shown" info={<InfoTip term="MPG shown">The average MPG your car's dashboard displays right now. The app compares it with the MPG it calculates from your fill-ups.</InfoTip>} hint={!f.mpg && blankOk ? blankOk : lastMpg ? `${prevWord}: ${lastMpg.mpgDisplayed}` : undefined}>
             <input id="mpg" inputMode="decimal" autoComplete="off" value={f.mpg} onChange={on('mpg')} />
           </Field>
-          <Field id="dte-before" label="Range left" suffix="mi" hint={!f.dteBefore ? blankOk : undefined}>
+          <Field id="dte-before" label="Range left" suffix="mi" info={<InfoTip term="range left">The distance-to-empty your dashboard shows before you pump. Used to check how accurate your car's range estimate is.</InfoTip>} hint={!f.dteBefore ? blankOk : undefined}>
             <input id="dte-before" inputMode="numeric" autoComplete="off" value={f.dteBefore} onChange={on('dteBefore')} />
           </Field>
         </div>
         <div className="toggles">
-          <label className="switch"><input id="from-empty" type="checkbox" checked={f.fromEmpty} onChange={on('fromEmpty')} /><span className="track" aria-hidden="true" /><span>Added from empty</span></label>
+          <span className="toggle-row"><label className="switch"><input id="from-empty" type="checkbox" checked={f.fromEmpty} onChange={on('fromEmpty')} /><span className="track" aria-hidden="true" /><span>Added from empty</span></label><InfoTip term="added from empty">Turn on if the tank was nearly empty (fuel light on). It's a note for your records and doesn't change any numbers.</InfoTip></span>
         </div>
       </section>
 
       <section className="block step">
-        <h3 className="block-title"><span className="step-num">2</span>At the pump</h3>
+        <h3 className="block-title"><span className="step-num">2</span>At the pump <InfoTip term="the pump readout">Type any two of gallons, price per gallon and total sale; the third is calculated and marked AUTO. Type over it to use your own number.</InfoTip></h3>
       <div className="pump" role="group" aria-label="Pump readout">
         <div className="pump-total">
           <label htmlFor="total">Total sale {autoTag('total')}</label>
@@ -260,12 +263,12 @@ export function LogForm({ all, editing, onDone }: Props) {
       <section className="block step">
         <h3 className="block-title"><span className="step-num">3</span>After pumping</h3>
         <div className="half">
-          <Field id="dte-after" label="Range now" suffix="mi" hint={f.dteBefore && f.dteAfter && Number(f.dteAfter) > Number(f.dteBefore) ? <>+{int(Number(f.dteAfter) - Number(f.dteBefore))} mi of range added</> : !f.dteAfter ? blankOk : undefined}>
+          <Field id="dte-after" label="Range now" suffix="mi" info={<InfoTip term="range now">The distance-to-empty your dashboard shows after pumping.</InfoTip>} hint={f.dteBefore && f.dteAfter && Number(f.dteAfter) > Number(f.dteBefore) ? <>+{int(Number(f.dteAfter) - Number(f.dteBefore))} mi of range added</> : !f.dteAfter ? blankOk : undefined}>
             <input id="dte-after" inputMode="numeric" autoComplete="off" value={f.dteAfter} onChange={on('dteAfter')} />
           </Field>
         </div>
         <div className="toggles">
-          <label className="switch"><input id="full-tank" type="checkbox" checked={f.fullTank} onChange={on('fullTank')} /><span className="track" aria-hidden="true" /><span>Filled to full</span></label>
+          <span className="toggle-row"><label className="switch"><input id="full-tank" type="checkbox" checked={f.fullTank} onChange={on('fullTank')} /><span className="track" aria-hidden="true" /><span>Filled to full</span></label><InfoTip term="filled to full">Leave on if you pumped until the nozzle clicked off. Turn off for a partial fill; its gallons are added into the next full fill-up so MPG stays accurate.</InfoTip></span>
         </div>
       </section>
 
@@ -283,7 +286,7 @@ export function LogForm({ all, editing, onDone }: Props) {
         {editing && <button type="button" className="ghost cancel-btn" onClick={onDone}>Cancel</button>}
         {editing && (
           <div className="delete-slot">
-            <ConfirmButton className="link danger" label="Delete fill-up" question="Delete this fill-up?" onConfirm={async () => { await deleteFillUp(editing.id!); onDone(); }} />
+            <ConfirmButton className="link danger" label="Delete fill-up" question="Delete this fill-up?" onConfirm={async () => { if (!requireAccount()) return; await deleteFillUp(editing.id!); onDone(); }} />
           </div>
         )}
       </div>

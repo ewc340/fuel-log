@@ -2,6 +2,8 @@ import { useMemo, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { liveRows, memoryOnly, removeSample } from './db';
 import { SyncBadge } from './components/SyncBadge';
+import { SignInSheet } from './components/SignInSheet';
+import { openSignIn, useAccount } from './account';
 import icon from './icon.svg';
 import { withStats } from './metrics';
 import type { FillUp } from './types';
@@ -36,6 +38,8 @@ export default function App() {
   const raw = useLiveQuery(liveRows, []);
   const all = useMemo(() => withStats(raw ?? []), [raw]);
   const sampleCount = useMemo(() => all.filter((r) => r.sample).length, [all]);
+  const { state: accountState } = useAccount();
+  const guest = accountState === 'guest';
 
   const go = (t: Tab) => {
     setTab(t);
@@ -61,7 +65,13 @@ export default function App() {
       </header>
       <main id="main" tabIndex={-1}>
         {memoryOnly && <div className="notice">This browser is blocking storage, so entries last only until you close the page.</div>}
-        {sampleCount > 0 && !editing && (
+        {guest && !editing && (
+          <div className="notice guest">
+            <span>You're looking at <strong>sample data</strong>. Sign in to log your own fill-ups and sync them across devices.</span>
+            <button className="primary small-btn" onClick={openSignIn}>Sign in</button>
+          </div>
+        )}
+        {!guest && sampleCount > 0 && !editing && (
           <div className="notice">
             <span>Showing {sampleCount} sample fill-ups so you can explore. Your own entries stay when you remove them.</span>
             <button className="ghost small-btn" onClick={() => removeSample()}>Remove sample data</button>
@@ -79,6 +89,7 @@ export default function App() {
           <ImportView count={all.length} />
         )}
       </main>
+      <SignInSheet />
       <nav className="tabbar" aria-label="Sections">
         {TABS.map((t) => (
           <a key={t.id} href={`#${t.id}`} className={`${t.id === 'log' ? 'tab-log' : ''} ${tab === t.id && !editing ? 'on' : ''}`} aria-current={tab === t.id ? 'page' : undefined} onClick={(e) => { e.preventDefault(); go(t.id); }}>

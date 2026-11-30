@@ -2,7 +2,7 @@ import React from 'react';
 import ReactDOM from 'react-dom/client';
 import App from './App';
 import { addMany, db, initDb } from './db';
-import { startSync } from './sync';
+import { initAccount } from './account';
 import { sampleData } from './sample';
 import './fonts.css';
 import './styles.css';
@@ -19,7 +19,7 @@ async function seedPreview() {
 
 initDb()
   .then(seedPreview)
-  .then(startSync)
+  .then(initAccount)
   .finally(() => {
     ReactDOM.createRoot(document.getElementById('root')!).render(<React.StrictMode><App /></React.StrictMode>);
   });

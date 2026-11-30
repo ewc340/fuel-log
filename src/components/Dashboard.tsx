@@ -7,6 +7,7 @@ import { byMonth, byStation, summarize, toTime } from '../metrics';
 import { fixed, int, monthLabel, shortDate, usd } from '../format';
 import { useChartTheme, type ChartTheme } from '../theme';
 import { Cluster } from './Cluster';
+import { InfoTip } from './InfoTip';
 
 const RANGES = [
   { id: '3m', label: '3M', long: '3 months', months: 3 },
@@ -45,20 +46,20 @@ function axisProps(t: ChartTheme) {
   return { stroke: t.axis, tick: { fill: t.axis, fontSize: 12 }, tickLine: false, axisLine: { stroke: t.grid } } as const;
 }
 
-function Stat({ label, value, sub }: { label: string; value: string; sub?: string }) {
+function Stat({ label, value, sub, info }: { label: string; value: string; sub?: string; info?: React.ReactNode }) {
   return (
     <div className="stat">
-      <div className="stat-label">{label}</div>
+      <div className="stat-label">{label}{info && <> <InfoTip term={label}>{info}</InfoTip></>}</div>
       <div className="stat-value">{value}</div>
       {sub && <div className="stat-sub">{sub}</div>}
     </div>
   );
 }
 
-function ChartHead({ title, value, note }: { title: string; value?: string; note?: string }) {
+function ChartHead({ title, value, note, info }: { title: string; value?: string; note?: string; info?: React.ReactNode }) {
   return (
     <div className="chart-head">
-      <h3>{title}</h3>
+      <h3>{title}{info && <> <InfoTip term={title}>{info}</InfoTip></>}</h3>
       {value && <div className="chart-value">{value}{note && <span>{note}</span>}</div>}
     </div>
   );
@@ -106,13 +107,13 @@ export function Dashboard({ all, onLog }: { all: FillUpWithStats[]; onLog: () =>
       <div className="stats">
         <Stat label="Spent" value={usd(s.totalCost, 0)} sub={`${s.fillups} fill-up${s.fillups === 1 ? '' : 's'}${s.avgDaysBetween ? ` · every ${fixed(s.avgDaysBetween, 0)} days` : ''}`} />
         <Stat label="Miles driven" value={int(s.miles)} sub={`${fixed(s.totalGallons, 0)} gal`} />
-        <Stat label="Avg price" value={s.avgPrice ? usd(s.avgPrice, 3) : '—'} sub="per gallon" />
-        <Stat label="Dash accuracy" value={dashBias != null ? `${dashBias >= 0 ? '+' : '−'}${fixed(Math.abs(dashBias))}%` : '—'} sub={dashBias != null ? `dash MPG reads ${dashBias >= 0 ? 'high' : 'low'}` : 'log “MPG shown” to compare'} />
+        <Stat label="Avg price" value={s.avgPrice ? usd(s.avgPrice, 3) : '—'} sub="per gallon" info="Total spent ÷ total gallons, so bigger fill-ups count more than small top-ups." />
+        <Stat label="Dash accuracy" value={dashBias != null ? `${dashBias >= 0 ? '+' : '−'}${fixed(Math.abs(dashBias))}%` : '—'} sub={dashBias != null ? `dash MPG reads ${dashBias >= 0 ? 'high' : 'low'}` : 'log “MPG shown” to compare'} info="How far the MPG your car displays is from the MPG calculated from your fill-ups. +4% means the dashboard claims 4% better mileage than you really get." />
       </div>
 
       <div className="grid">
         <section className="card chart">
-          <ChartHead title="Fuel economy" value={s.avgMpg ? fixed(s.avgMpg) : undefined} note="MPG avg" />
+          <ChartHead title="Fuel economy" value={s.avgMpg ? fixed(s.avgMpg) : undefined} note="MPG avg" info={<><strong>Calculated (tank-to-tank):</strong> Calculated from your own numbers: miles driven since the last full fill-up ÷ gallons added since then. Partial fills are counted in the next full one. <strong>Dashboard reading:</strong> the MPG your car showed when you logged it.</>} />
           <div className="legend">
             <span><i className="line" style={{ background: t.s1 }} />Calculated (tank-to-tank)</span>
             <span><i className="line" style={{ background: t.s2 }} />Dashboard reading</span>
@@ -205,7 +206,7 @@ export function Dashboard({ all, onLog }: { all: FillUpWithStats[]; onLog: () =>
         </section>
 
         <section className="card">
-          <ChartHead title="Range estimate" />
+          <ChartHead title="Range estimate" info="After each fill-up your car predicts how far you can go. This compares that promise with what you actually got: miles driven plus the range still left at the next fill-up. Over 100% means the estimate was cautious." />
           {avgAcc ? (
             <>
               <div className="hero">{fixed(avgAcc * 100, 0)}%</div>

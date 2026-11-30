@@ -5,7 +5,7 @@ Fuel Log's visual system: a **night-drive instrument cluster**. Recorded from th
 ## Principles
 
 - The car's world lends **type, palette, density and one signature move** (the MPG gauge cluster). Navigation, buttons, inputs, tabs and tables stay ordinary web controls.
-- **The pump readout is the one always-dark instrument** (an LCD in daylight too). The dashboard cluster switches day/night with the theme, like a car's own cluster; everything else follows the system light/dark setting.
+- **Instruments switch day/night with the theme**, like a car's own cluster: the dashboard gauge (`--cl-*`) and the pump readout (`--pp-*`) are dark instruments at night and daylight panels in light mode. Their identity comes from type and amber, not from staying black.
 - Built for the pump: one hand, daylight. Touch targets ≥ 44px (form fields 52px, primary actions 54px), body text 16–17px, high contrast.
 - Numbers are tabular everywhere they line up or change.
 
@@ -58,6 +58,10 @@ Dashboard first viewport. A 240° SVG gauge: scale from the driver's own MPG ran
 - **Pump readout**: dark instrument, amber mono digits right-aligned, AUTO tag on the calculated field.
 - **History**: month-grouped list in one bordered panel (phones), table on wide screens.
 - **Sheet**: bottom sheet on phones, centered dialog on desktop; contains its own scroll.
+
+## Explanations
+
+Terms a new user may not know (calculated vs dash MPG, dash accuracy, cost per mile, average price, range estimate, MPG shown, range left/now, added from empty, filled to full, AUTO) get an ⓘ button (`InfoTip`): tap to open a short note, tap again / outside / Esc to close. Never hover-only. Copy is plain and says what the number means and how it is calculated.
 
 ## Motion
 

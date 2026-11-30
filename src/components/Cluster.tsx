@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import type { FillUpWithStats } from '../types';
 import { byMonth, summarize, toTime } from '../metrics';
 import { fixed, int, monthLabel, usd } from '../format';
+import { InfoTip } from './InfoTip';
 
 /* Gauge geometry: a 240° sweep, measured clockwise from 12 o'clock. */
 const CX = 160, CY = 150, R = 118;
@@ -99,6 +100,9 @@ export function Cluster({ all, rows, rangeLabel }: { all: FillUpWithStats[]; row
         <figcaption className="gauge-legend">
           <span><i className="lg-needle" aria-hidden="true" />Calculated</span>
           {dash != null && <span><i className="lg-dash" aria-hidden="true" />Dash says {fixed(dash)}</span>}
+          <InfoTip term="calculated MPG">
+            <strong>Needle:</strong> Calculated from your own numbers: miles driven since the last full fill-up ÷ gallons added since then. Partial fills are counted in the next full one. <strong>Cyan mark:</strong> the average MPG your car's dashboard showed, for comparison.
+          </InfoTip>
         </figcaption>
       </figure>
 
@@ -115,7 +119,7 @@ export function Cluster({ all, rows, rangeLabel }: { all: FillUpWithStats[]; row
         </div>
         <div className="trip-row"><dt>Miles</dt><dd>{int(month?.miles ?? 0)}<span> mi</span></dd></div>
         <div className="trip-row"><dt>Fill-ups</dt><dd>{month?.fillups ?? 0}</dd></div>
-        <div className="trip-row"><dt>Cost per mile</dt><dd>{s.costPerMile ? `${fixed(s.costPerMile * 100)}¢` : '—'}<span> {rangeLabel}</span></dd></div>
+        <div className="trip-row"><dt>Cost per mile <InfoTip term="cost per mile">Fuel spent ÷ miles driven over the selected range.</InfoTip></dt><dd>{s.costPerMile ? `${fixed(s.costPerMile * 100)}¢` : '—'}<span> {rangeLabel}</span></dd></div>
         {lastFill && (
           <div className="trip-row trip-last">
             <dt>Last fill-up</dt>

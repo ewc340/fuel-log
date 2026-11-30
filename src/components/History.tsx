@@ -2,6 +2,7 @@ import { deleteFillUp } from '../db';
 import type { FillUp, FillUpWithStats } from '../types';
 import { fixed, int, shortDate, usd } from '../format';
 import { ConfirmButton } from './ConfirmButton';
+import { requireAccount } from '../account';
 
 const day = (d: string) => new Date(d).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
 
@@ -86,7 +87,7 @@ export function History({ rows, onEdit }: { rows: FillUpWithStats[]; onEdit: (f:
                   <td className="num muted">{fixed(r.mpgDisplayed)}</td>
                   <td className="row-actions">
                     <button className="link" onClick={() => onEdit(r)}>Edit</button>
-                    <ConfirmButton label="Delete" question="Delete?" onConfirm={() => deleteFillUp(r.id!)} />
+                    <ConfirmButton label="Delete" question="Delete?" onConfirm={() => { if (requireAccount()) void deleteFillUp(r.id!); }} />
                   </td>
                 </tr>
               ))}
